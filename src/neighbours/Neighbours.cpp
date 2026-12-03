@@ -35,13 +35,53 @@ void format_age(uint32_t heard_ms, char* out, size_t out_size) {
 	else snprintf(out, out_size, "%lud", (unsigned long)(s / 86400));
 }
 
+// Where the value after the given key starts, or 0 if the key is not there
+static size_t after_key(const uint8_t* d, size_t len, const uint8_t* key, size_t key_len) {
+	for (size_t i = 0; i + key_len < len; i++) {
+		if (!memcmp(d + i, key, key_len)) return i + key_len;
+	}
+	return 0;
+}
+
+// The string at d[at], msgpack (fixstr, str8) or CBOR (short text, text8)
+static void read_string(const uint8_t* d, size_t len, size_t at, bool cbor, char* out, size_t out_size) {
+	if (at == 0 || at >= len) return;
+	uint8_t b = d[at];
+	size_t start, value_len;
+	if (!cbor && (b & 0xe0) == 0xa0) { start = at + 1; value_len = b & 0x1f; }
+	else if (!cbor && b == 0xd9 && at + 1 < len) { start = at + 2; value_len = d[at + 1]; }
+	else if (cbor && b >= 0x60 && b <= 0x77) { start = at + 1; value_len = b & 0x1f; }
+	else if (cbor && b == 0x78 && at + 1 < len) { start = at + 2; value_len = d[at + 1]; }
+	else return;
+	if (start + value_len > len) return;
+	clean_text((const char*)d + start, value_len, out, out_size);
+}
+
 // The name in an announce's app data, if it has one: NomadNet nodes send the
-// text itself, LXMF peers a msgpack array with the name first
+// text itself, LXMF peers a msgpack array with the name first, interface
+// discovery a flags byte and a msgpack map with the name under key 0xFF, and
+// RRC hubs a CBOR map with the name under "hub". Anything else that is not
+// plain text gives no name, so the last good one stays.
 static void read_name(const RNS::Bytes& app_data, char* out, size_t out_size) {
 	out[0] = 0;
 	const uint8_t* d = app_data.data();
 	size_t len = app_data.size();
 	if (len == 0) return;
+
+	// Interface discovery: flags of signed (0x01) at most, as encrypted (0x02)
+	// hides the name
+	if (len > 2 && d[0] <= 0x01 && (d[1] & 0xf0) == 0x80) {
+		static const uint8_t key[] = {0xcc, 0xff};
+		read_string(d, len, after_key(d, len, key, sizeof(key)), false, out, out_size);
+		return;
+	}
+
+	// RRC hub
+	if (d[0] >= 0xa0 && d[0] <= 0xb7) {
+		static const uint8_t key[] = {0x63, 'h', 'u', 'b'};
+		read_string(d, len, after_key(d, len, key, sizeof(key)), true, out, out_size);
+		return;
+	}
 
 	if ((d[0] & 0xf0) == 0x90) {
 		if (len < 2) return;
@@ -59,6 +99,11 @@ static void read_name(const RNS::Bytes& app_data, char* out, size_t out_size) {
 		if (value + value_len > d + len) return;
 		clean_text((const char*)value, value_len, out, out_size);
 		return;
+	}
+
+	// Plain text, as long as it has no control bytes
+	for (size_t i = 0; i < len; i++) {
+		if (d[i] < 0x20 || d[i] == 0x7f) return;
 	}
 	clean_text((const char*)d, len, out, out_size);
 }
