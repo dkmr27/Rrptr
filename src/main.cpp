@@ -139,6 +139,13 @@ void setup() {
 // Python RNS treats a link as stale after 12, so one silent for 15 is closed.
 static const double LINK_IDLE_CLOSE_S = 15 * 60;
 
+// Each link takes about 1.6 KB of pool, and NomadNet clients left open on a
+// page keep theirs alive for good: a busy node ran out of memory at 34. So
+// beyond this many links whose other end has not identified, the most idle
+// are closed; their clients reconnect on the next page load. Identified
+// links, such as remote management, are not counted.
+static const size_t UNIDENTIFIED_LINKS_MAX = 8;
+
 static void close_idle_links() {
 	static uint32_t last = 0;
 	if (millis() - last < 30000) return;
@@ -146,12 +153,27 @@ static void close_idle_links() {
 	try {
 		// A copy: teardown() changes the set it came from
 		std::set<RNS::Link> links(RNS::Transport::active_links());
+		std::vector<std::pair<double, RNS::Link>> unidentified;
 		for (RNS::Link link : links) {
 			if (link.status() == RNS::Type::Link::CLOSED) continue;
 			double idle = link.inactive_for();
-			if (idle < LINK_IDLE_CLOSE_S) continue;
-			R_INFO("Closing link %s, idle %lu s", link.hash().toHex().c_str(), (unsigned long)idle);
-			link.teardown();
+			if (idle >= LINK_IDLE_CLOSE_S) {
+				R_INFO("Closing link %s, idle %lu s", link.hash().toHex().c_str(), (unsigned long)idle);
+				link.teardown();
+			} else if (!link.get_remote_identity()) {
+				unidentified.emplace_back(idle, link);
+			}
+		}
+		if (unidentified.size() > UNIDENTIFIED_LINKS_MAX) {
+			// Most idle first
+			std::sort(unidentified.begin(), unidentified.end(),
+				[](const std::pair<double, RNS::Link>& a, const std::pair<double, RNS::Link>& b) { return a.first > b.first; });
+			for (size_t i = 0; i < unidentified.size() - UNIDENTIFIED_LINKS_MAX; i++) {
+				RNS::Link& link = unidentified[i].second;
+				R_INFO("Closing link %s, over %u unidentified, idle %lu s", link.hash().toHex().c_str(),
+					(unsigned)UNIDENTIFIED_LINKS_MAX, (unsigned long)unidentified[i].first);
+				link.teardown();
+			}
 		}
 	} catch (const std::exception& e) {
 		R_ERROR("Closing idle links failed: %s", e.what());  // tried again in 30 s
