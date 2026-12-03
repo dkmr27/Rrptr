@@ -146,6 +146,28 @@ def interface_oom(function):
 		"#elif defined(ESP32)\n",
 	)
 
+# pool_malloc() walked every block in the pool and ran tlsf_check() before each
+# allocation, a debugging aid whose results went unused. With 1,600 or more
+# blocks that is over a millisecond per allocation, and most of the time it
+# takes to read one path table entry back from flash: a walk of the whole path
+# table, as after a neighbour probe, could outlast the watchdog. Found by
+# ScotMesh/microReticulum and its contributors, who made the same change.
+MEMORY_FIXES = [
+	(
+		"\t\tstruct tlsf_stats stats;\n"
+		"\t\tmemset(&stats, 0, sizeof(stats));\n"
+		"\t\ttlsf_walk_pool(tlsf_get_pool(pool_info.tlsf), tlsf_mem_walker, &stats);\n"
+		"\t\tif (tlsf_check(pool_info.tlsf) != 0) {\n"
+		"\t\t\tprintf(\"--- HEAP CORRUPTION DETECTED!!!\\n\");\n"
+		"\t\t}\n"
+		"\t\t//printf(\"--- allocating memory from tlsf (%u bytes) (%u free)\\n\", size, stats.free_size);\n"
+		"\t\tp = tlsf_malloc(pool_info.tlsf, size);\n",
+		"\t\t// Rrptr patch: no walk and check of the whole pool before each allocation\n"
+		"\t\tp = tlsf_malloc(pool_info.tlsf, size);\n",
+	),
+]
+
+
 INTERFACE_FIXES = [
 	RETICULUM_FIXES[0],  # the declaration
 	interface_oom("send_outgoing"),
@@ -186,3 +208,6 @@ if os.path.exists(reticulum):
 interface = os.path.join(libdeps, "microReticulum", "src", "microReticulum", "Interface.cpp")
 if os.path.exists(interface):
 	patch(interface, INTERFACE_FIXES)
+memory = os.path.join(libdeps, "microReticulum", "src", "microReticulum", "Utilities", "Memory.cpp")
+if os.path.exists(memory):
+	patch(memory, MEMORY_FIXES)
