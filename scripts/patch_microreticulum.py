@@ -168,6 +168,34 @@ MEMORY_FIXES = [
 ]
 
 
+# Ed25519 signature checks, one for every announce received, take about 211 ms
+# each in software on a 64 MHz nRF52840 and 18 ms on its CC310
+# (src/board/nrf52/Cc310.cpp, measured with test cc310). A signature the CC310
+# does not find valid is checked in software as before, so a CC310 fault can
+# cost time but never rejects a good signature.
+ED25519_FIXES = [
+	(
+		"namespace RNS { namespace Cryptography {\n",
+		"#if defined(RRPTR_MCU_NRF52)\n"
+		"extern \"C\" bool rrptr_ed25519_verify(const uint8_t* signature, size_t signature_len,\n"
+		"\tconst uint8_t* public_key, size_t public_key_len, const uint8_t* message, size_t message_len);  // Rrptr patch\n"
+		"#endif\n\n"
+		"namespace RNS { namespace Cryptography {\n",
+	),
+	(
+		"\t\tinline bool verify(const Bytes& signature, const Bytes& message) {\n"
+		"\t\t\treturn Ed25519::verify(signature.data(), _publicKey.data(), message.data(), message.size());\n",
+		"\t\tinline bool verify(const Bytes& signature, const Bytes& message) {\n"
+		"#if defined(RRPTR_MCU_NRF52)\n"
+		"\t\t\t// Rrptr patch: the CC310 first, software if it does not find it valid\n"
+		"\t\t\tif (rrptr_ed25519_verify(signature.data(), signature.size(), _publicKey.data(), _publicKey.size(),\n"
+		"\t\t\t\t\tmessage.data(), message.size())) return true;\n"
+		"#endif\n"
+		"\t\t\treturn Ed25519::verify(signature.data(), _publicKey.data(), message.data(), message.size());\n",
+	),
+]
+
+
 INTERFACE_FIXES = [
 	RETICULUM_FIXES[0],  # the declaration
 	interface_oom("send_outgoing"),
@@ -211,3 +239,6 @@ if os.path.exists(interface):
 memory = os.path.join(libdeps, "microReticulum", "src", "microReticulum", "Utilities", "Memory.cpp")
 if os.path.exists(memory):
 	patch(memory, MEMORY_FIXES)
+ed25519 = os.path.join(libdeps, "microReticulum", "src", "microReticulum", "Cryptography", "Ed25519.h")
+if os.path.exists(ed25519):
+	patch(ed25519, ED25519_FIXES)

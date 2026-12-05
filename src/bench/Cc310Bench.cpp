@@ -18,8 +18,10 @@
 #include <microReticulum/Identity.h>
 #include <microReticulum/Cryptography/HKDF.h>
 #include <microReticulum/Cryptography/Random.h>
+#include <microReticulum/Cryptography/Ed25519.h>
 
 #include "board/Board.h"
+#include "board/nrf52/Cc310.h"
 
 using RNS::Bytes;
 
@@ -247,24 +249,43 @@ static bool ed25519(Print print) {
 	print("Ed25519 verification, %u-byte message (%d each):", (unsigned)sizeof(message), ED25519_RUNS);
 	print("  software  %lu.%lu ms each", (unsigned long)(sw_ms / ED25519_RUNS), (unsigned long)(sw_ms * 10 / ED25519_RUNS % 10));
 	print("  CC310     %lu.%lu ms each", (unsigned long)(hw_ms / ED25519_RUNS), (unsigned long)(hw_ms * 10 / ED25519_RUNS % 10));
+
+	// microReticulum's own verify, as announces use it: with the Rrptr patch it
+	// goes to the CC310 (and powers it off after each one)
+	auto key = RNS::Cryptography::Ed25519PublicKey::from_public_bytes(Bytes(pub, 32));
+	Bytes signature_bytes(signature, 64);
+	Bytes message_bytes(message, sizeof(message));
+	bool valid = key->verify(signature_bytes, message_bytes);
+	uint8_t bad[64];
+	memcpy(bad, signature, 64);
+	bad[10] ^= 0x01;
+	bool bad_rejected = !key->verify(Bytes(bad, 64), message_bytes);
+	start = millis();
+	for (int i = 0; i < ED25519_RUNS; i++) {
+		key->verify(signature_bytes, message_bytes);
+		board.watchdog_feed();
+	}
+	uint32_t ur_ms = millis() - start;
+	print("  microReticulum verify  %lu.%lu ms each (good signature %s, bad one %s)",
+		(unsigned long)(ur_ms / ED25519_RUNS), (unsigned long)(ur_ms * 10 / ED25519_RUNS % 10),
+		valid ? "valid" : "INVALID", bad_rejected ? "rejected" : "ACCEPTED");
 	return true;
 }
 
 void cc310(int value, Print print) {
-	// The CryptoCell is powered only while the test runs
-	NRF_CRYPTOCELL->ENABLE = 1;
-	if (!nRFCrypto.begin()) {
+	// The CryptoCell is powered only while the test runs; the library stays
+	// started, as Ed25519 verification uses it too
+	if (!cc310::begin()) {
 		print("Error: CC310 did not start");
-		NRF_CRYPTOCELL->ENABLE = 0;
 		return;
 	}
 	print("CC310 speed test, the main loop waits until it is done");
+	cc310::on();
 	if (stamps(value, print)) {
 		x25519(print);
 		ed25519(print);
 	}
-	nRFCrypto.end();
-	NRF_CRYPTOCELL->ENABLE = 0;
+	cc310::off();
 	print("Done");
 }
 

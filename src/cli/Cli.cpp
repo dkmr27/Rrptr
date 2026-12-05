@@ -27,6 +27,9 @@
 #include "nomadnet/NomadNet.h"
 #include "reboot/Reboot.h"
 #include "bench/Cc310Bench.h"
+#if defined(RRPTR_MCU_NRF52)
+#include "board/nrf52/Cc310.h"
+#endif
 
 using RNS::Provisioning::Provisioner;
 using RNS::Provisioning::Value;
@@ -178,6 +181,10 @@ static void cmd_stats() {
 		(unsigned)RNS::Identity::known_destinations().size(),
 		(unsigned)RNS::Transport::announce_table().size(),
 		(unsigned)RNS::Transport::active_links().size());
+#if defined(RRPTR_MCU_NRF52) && defined(RRPTR_DEBUG_LOG)
+	reply("ed25519 checks: %lu valid on the CC310, %lu checked in software",
+		(unsigned long)cc310::verified, (unsigned long)cc310::fallbacks);
+#endif
 }
 
 // Transport identity plus the destinations the node announces
