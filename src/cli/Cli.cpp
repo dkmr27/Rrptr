@@ -26,6 +26,7 @@
 #include "neighbours/Neighbours.h"
 #include "nomadnet/NomadNet.h"
 #include "reboot/Reboot.h"
+#include "bench/Cc310Bench.h"
 
 using RNS::Provisioning::Provisioner;
 using RNS::Provisioning::Value;
@@ -612,6 +613,14 @@ static void cmd_test(char* what, char* arg) {
 		reply("after: %u paths, pool free %lu, heap free %lu. Reboot to prove it loads, erase when done.", (unsigned)table.size(), (unsigned long)status::pool_free(), (unsigned long)status::heap_free());
 		return;
 	}
+#if defined(RRPTR_CC310_TEST)
+	if (what && !strcmp(what, "cc310")) {
+		int value = arg ? atoi(arg) : 16;
+		if (value < 8 || value > 24) { reply("Error: test cc310 [8..24]"); return; }
+		bench::cc310(value, reply);
+		return;
+	}
+#endif
 	if (what && !strcmp(what, "uart") && arg && !strcmp(arg, "off")) {
 		if (!console.has_uart()) { reply("UART already off"); return; }
 		reply("UART off until reboot");
@@ -699,6 +708,9 @@ static void cmd_help() {
 	reply("test oom                    take all the memory pool, to check the out-of-memory record");
 #if defined(RRPTR_TEST_NOCRC)
 	reply("test tx nocrc               send one frame without CRC (receivers drop it)");
+#endif
+#if defined(RRPTR_CC310_TEST)
+	reply("test cc310 [value]          CC310 against software crypto speed (stamp value 16)");
 #endif
 #endif
 }
