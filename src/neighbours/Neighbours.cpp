@@ -35,6 +35,8 @@ void format_age(uint32_t heard_ms, char* out, size_t out_size) {
 	else snprintf(out, out_size, "%lud", (unsigned long)(s / 86400));
 }
 
+static const size_t STAMP_EXT_LEN = 18;
+
 // Where the value after the given key starts, or 0 if the key is not there
 static size_t after_key(const uint8_t* d, size_t len, const uint8_t* key, size_t key_len) {
 	for (size_t i = 0; i + key_len < len; i++) {
@@ -67,6 +69,15 @@ static void read_name(const RNS::Bytes& app_data, char* out, size_t out_size) {
 	const uint8_t* d = app_data.data();
 	size_t len = app_data.size();
 	if (len == 0) return;
+
+	// From RNS 1.6, announces end with a stamp extension: the 0xC1 marker, a
+	// flags byte, a 14-byte stamp, then the link request cost, fraction byte
+	// first and the integer part (100 at most, top bit clear) last. 0xC1 is
+	// never valid in msgpack or UTF-8, so a name cannot end like that.
+	if (len >= STAMP_EXT_LEN && d[len - STAMP_EXT_LEN] == 0xc1 && d[len - 1] <= 100) {
+		len -= STAMP_EXT_LEN;
+		if (len == 0) return;
+	}
 
 	// Interface discovery: flags of signed (0x01) at most, as encrypted (0x02)
 	// hides the name
