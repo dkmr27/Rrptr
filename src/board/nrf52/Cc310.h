@@ -15,17 +15,8 @@ namespace cc310 {
 	// Power for the duration of one or more operations
 	void on();
 	void off();
-
-	// Ed25519 signatures the CC310 found valid, and those left to software
-	extern uint32_t verified;
-	extern uint32_t fallbacks;
 }
 
-// For microReticulum's Ed25519PublicKey::verify (scripts/patch_microreticulum.py):
-// true only if the CC310 found the signature valid. False means invalid or not
-// checked, and the caller checks it in software, so a CC310 fault can cost time
-// but never rejects a good signature.
-extern "C" bool rrptr_ed25519_verify(const uint8_t* signature, size_t signature_len,
-	const uint8_t* public_key, size_t public_key_len, const uint8_t* message, size_t message_len);
+// Also rrptr_ed25519_verify() (board/Ed25519Verify.h), on the CC310
 
 #endif

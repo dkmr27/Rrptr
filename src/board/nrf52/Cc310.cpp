@@ -1,6 +1,7 @@
 #if defined(RRPTR_MCU_NRF52)
 
 #include "board/nrf52/Cc310.h"
+#include "board/Ed25519Verify.h"
 
 #include <Arduino.h>
 
@@ -10,9 +11,6 @@
 #include "log/Log.h"
 
 namespace cc310 {
-
-uint32_t verified = 0;
-uint32_t fallbacks = 0;
 
 enum State { NOT_STARTED, READY, UNUSABLE };
 static State state = NOT_STARTED;
@@ -32,13 +30,19 @@ void off() { NRF_CRYPTOCELL->ENABLE = 0; }
 
 }
 
+namespace ed25519_verify {
+	const char* const backend = "the CC310";
+	uint32_t verified = 0;
+	uint32_t fallbacks = 0;
+}
+
 // Too big for the loop's stack
 static CRYS_ECEDW_TempBuff_t edw_temp;
 
 extern "C" bool rrptr_ed25519_verify(const uint8_t* signature, size_t signature_len,
 		const uint8_t* public_key, size_t public_key_len, const uint8_t* message, size_t message_len) {
 	if (signature_len != 64 || public_key_len != 32 || !message || !cc310::begin()) {
-		cc310::fallbacks++;
+		ed25519_verify::fallbacks++;
 		return false;
 	}
 	cc310::on();
@@ -47,8 +51,8 @@ extern "C" bool rrptr_ed25519_verify(const uint8_t* signature, size_t signature_
 	CRYSError_t err = CRYS_ECEDW_Verify(signature, signature_len, public_key, public_key_len,
 		const_cast<uint8_t*>(message), message_len, &edw_temp);
 	cc310::off();
-	if (err == CRYS_OK) cc310::verified++;
-	else cc310::fallbacks++;
+	if (err == CRYS_OK) ed25519_verify::verified++;
+	else ed25519_verify::fallbacks++;
 	return err == CRYS_OK;
 }
 

@@ -169,14 +169,15 @@ MEMORY_FIXES = [
 
 
 # Ed25519 signature checks, one for every announce received, take about 211 ms
-# each in software on a 64 MHz nRF52840 and 18 ms on its CC310
-# (src/board/nrf52/Cc310.cpp, measured with test cc310). A signature the CC310
-# does not find valid is checked in software as before, so a CC310 fault can
-# cost time but never rejects a good signature.
+# each in software on a 64 MHz nRF52840 and 257 ms on an ESP32-S3 at 80 MHz.
+# rrptr_ed25519_verify() (src/board/Ed25519Verify.h) does them on the nRF52's
+# CC310 in 18 ms, and in libsodium on ESP32 in 47 ms (measured with test
+# crypto). A signature it does not find valid is checked in software as
+# before, so a fault can cost time but never rejects a good signature.
 ED25519_FIXES = [
 	(
 		"namespace RNS { namespace Cryptography {\n",
-		"#if defined(RRPTR_MCU_NRF52)\n"
+		"#if defined(RRPTR_MCU_NRF52) || defined(RRPTR_MCU_ESP32)\n"
 		"extern \"C\" bool rrptr_ed25519_verify(const uint8_t* signature, size_t signature_len,\n"
 		"\tconst uint8_t* public_key, size_t public_key_len, const uint8_t* message, size_t message_len);  // Rrptr patch\n"
 		"#endif\n\n"
@@ -186,8 +187,8 @@ ED25519_FIXES = [
 		"\t\tinline bool verify(const Bytes& signature, const Bytes& message) {\n"
 		"\t\t\treturn Ed25519::verify(signature.data(), _publicKey.data(), message.data(), message.size());\n",
 		"\t\tinline bool verify(const Bytes& signature, const Bytes& message) {\n"
-		"#if defined(RRPTR_MCU_NRF52)\n"
-		"\t\t\t// Rrptr patch: the CC310 first, software if it does not find it valid\n"
+		"#if defined(RRPTR_MCU_NRF52) || defined(RRPTR_MCU_ESP32)\n"
+		"\t\t\t// Rrptr patch: the board's faster check first, software if it does not find it valid\n"
 		"\t\t\tif (rrptr_ed25519_verify(signature.data(), signature.size(), _publicKey.data(), _publicKey.size(),\n"
 		"\t\t\t\t\tmessage.data(), message.size())) return true;\n"
 		"#endif\n"

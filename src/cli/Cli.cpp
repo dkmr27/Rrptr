@@ -27,9 +27,7 @@
 #include "nomadnet/NomadNet.h"
 #include "reboot/Reboot.h"
 #include "bench/CryptoBench.h"
-#if defined(RRPTR_MCU_NRF52)
-#include "board/nrf52/Cc310.h"
-#endif
+#include "board/Ed25519Verify.h"
 
 using RNS::Provisioning::Provisioner;
 using RNS::Provisioning::Value;
@@ -181,9 +179,9 @@ static void cmd_stats() {
 		(unsigned)RNS::Identity::known_destinations().size(),
 		(unsigned)RNS::Transport::announce_table().size(),
 		(unsigned)RNS::Transport::active_links().size());
-#if defined(RRPTR_MCU_NRF52) && defined(RRPTR_DEBUG_LOG)
-	reply("ed25519 checks: %lu valid on the CC310, %lu checked in software",
-		(unsigned long)cc310::verified, (unsigned long)cc310::fallbacks);
+#if (defined(RRPTR_MCU_NRF52) || defined(RRPTR_MCU_ESP32)) && defined(RRPTR_DEBUG_LOG)
+	reply("ed25519 checks: %lu found valid by %s, %lu checked in software", (unsigned long)ed25519_verify::verified,
+		ed25519_verify::backend, (unsigned long)ed25519_verify::fallbacks);
 #endif
 }
 
