@@ -26,7 +26,7 @@
 #include "neighbours/Neighbours.h"
 #include "nomadnet/NomadNet.h"
 #include "reboot/Reboot.h"
-#include "bench/Cc310Bench.h"
+#include "bench/CryptoBench.h"
 #if defined(RRPTR_MCU_NRF52)
 #include "board/nrf52/Cc310.h"
 #endif
@@ -620,11 +620,11 @@ static void cmd_test(char* what, char* arg) {
 		reply("after: %u paths, pool free %lu, heap free %lu. Reboot to prove it loads, erase when done.", (unsigned)table.size(), (unsigned long)status::pool_free(), (unsigned long)status::heap_free());
 		return;
 	}
-#if defined(RRPTR_CC310_TEST)
-	if (what && !strcmp(what, "cc310")) {
+#if defined(RRPTR_CRYPTO_TEST)
+	if (what && !strcmp(what, "crypto")) {
 		int value = arg ? atoi(arg) : 16;
-		if (value < 8 || value > 24) { reply("Error: test cc310 [8..24]"); return; }
-		bench::cc310(value, reply);
+		if (value < 8 || value > 24) { reply("Error: test crypto [8..24]"); return; }
+		bench::run(value, reply);
 		return;
 	}
 #endif
@@ -716,8 +716,8 @@ static void cmd_help() {
 #if defined(RRPTR_TEST_NOCRC)
 	reply("test tx nocrc               send one frame without CRC (receivers drop it)");
 #endif
-#if defined(RRPTR_CC310_TEST)
-	reply("test cc310 [value]          CC310 against software crypto speed (stamp value 16)");
+#if defined(RRPTR_CRYPTO_TEST)
+	reply("test crypto [value]         hardware against software crypto speed (stamp value 16)");
 #endif
 #endif
 }

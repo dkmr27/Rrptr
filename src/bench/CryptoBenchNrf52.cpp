@@ -1,6 +1,6 @@
-#include "bench/Cc310Bench.h"
+#include "bench/CryptoBench.h"
 
-#if defined(RRPTR_CC310_TEST)
+#if defined(RRPTR_CRYPTO_TEST) && defined(RRPTR_MCU_NRF52)
 
 #include <Arduino.h>
 #include <string.h>
@@ -272,14 +272,14 @@ static bool ed25519(Print print) {
 	return true;
 }
 
-void cc310(int value, Print print) {
+void run(int value, Print print) {
 	// The CryptoCell is powered only while the test runs; the library stays
 	// started, as Ed25519 verification uses it too
 	if (!cc310::begin()) {
 		print("Error: CC310 did not start");
 		return;
 	}
-	print("CC310 speed test, the main loop waits until it is done");
+	print("Crypto speed test, CC310 against software; the main loop waits until it is done");
 	cc310::on();
 	if (stamps(value, print)) {
 		x25519(print);
