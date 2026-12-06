@@ -21,6 +21,7 @@
 #include "console/Console.h"
 #include "display/Display.h"
 #include "discovery/Discovery.h"
+#include "stamps/DestinationStamp.h"
 #include "neighbours/Neighbours.h"
 #include "nomadnet/NomadNet.h"
 #include "reboot/Reboot.h"
@@ -250,9 +251,10 @@ void loop() {
 	close_idle_links();
 	nomadnet::loop();
 	discovery::loop();
+	stamps::loop();
 
 	// Sleep until the radio interrupts or the idle time is up. Packets waiting
 	// to go out (e.g. held off by listen-before-talk) are retried every 2 ms, and
-	// finding a discovery stamp carries on just as quickly.
-	board.idle((lora && lora->queued()) || discovery::busy() ? 2 : cli::loop_idle_ms);
+	// finding a discovery or destination stamp carries on just as quickly.
+	board.idle((lora && lora->queued()) || discovery::busy() || stamps::busy() ? 2 : cli::loop_idle_ms);
 }

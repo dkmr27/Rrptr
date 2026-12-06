@@ -18,6 +18,8 @@
 #include "neighbours/Neighbours.h"
 #include "settings/Settings.h"
 
+#include "stamps/DestinationStamp.h"
+
 using RNS::Bytes;
 
 namespace discovery {
@@ -265,13 +267,28 @@ static void check_info() {
 }
 
 // ─── Announcing ─────────────────────────────────────────────
+#if defined(RRPTR_DSTAMP_TEST)
+// RNS 1.6 destination stamp, a test: see stamps/DestinationStamp.h
+static stamps::DestinationStamp dstamp;
+#endif
+
 static void send_announce() {
 	next_announce = millis() + ANNOUNCE_INTERVAL_MS;
 	Bytes app_data;
 	uint8_t flags = 0;
 	app_data << Bytes(&flags, 1) << Bytes(info, info_len) << Bytes(stamp, STAMP_LEN);
+#if defined(RRPTR_DSTAMP_TEST)
+	dstamp.append(app_data);
+#endif
 	dest.announce(app_data);
 	R_DEBUG("Discovery: announced, %u bytes of app data", (unsigned)app_data.size());
+}
+
+static bool stamps_ready() {
+#if defined(RRPTR_DSTAMP_TEST)
+	if (!dstamp.ready()) return false;
+#endif
+	return stamp_ready;
 }
 
 static bool can_run() {
@@ -295,6 +312,9 @@ void loop() {
 			"rnstransport", "discovery.interface");
 		dest.accepts_links(false);
 		R_INFO("Discovery: destination %s", dest.hash().toHex().c_str());
+#if defined(RRPTR_DSTAMP_TEST)
+		dstamp.begin(dest, "rnstransport.discovery.interface", "discovery_dstamp");
+#endif
 	}
 
 	switch (work) {
@@ -305,13 +325,13 @@ void loop() {
 
 	bool due = (int32_t)(millis() - next_announce) >= 0;
 	if (work == WORK_NONE && (due || !have_info || millis() - last_info_check >= INFO_CHECK_INTERVAL_MS)) check_info();
-	if (due && work == WORK_NONE && stamp_ready) send_announce();
+	if (due && work == WORK_NONE && stamps_ready()) send_announce();
 }
 
 AnnounceResult announce() {
 	if (!can_run() || !dest) return ANNOUNCE_OFF;
 	if (work == WORK_NONE) check_info();
-	if (work == WORK_NONE && stamp_ready) {
+	if (work == WORK_NONE && stamps_ready()) {
 		send_announce();
 		return ANNOUNCE_SENT;
 	}

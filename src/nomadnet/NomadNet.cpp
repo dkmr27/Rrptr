@@ -24,6 +24,7 @@
 #include "reboot/Reboot.h"
 #include "settings/Settings.h"
 #include "status/Status.h"
+#include "stamps/DestinationStamp.h"
 
 using RNS::Bytes;
 using RNS::Identity;
@@ -44,6 +45,10 @@ static RNS::Destination dest(RNS::Type::NONE);
 static Radio* radio = nullptr;
 static LoRaInterface* lora = nullptr;
 static uint32_t next_announce = 0;     // millis
+#if defined(RRPTR_DSTAMP_TEST)
+// RNS 1.6 destination stamp, a test: see stamps/DestinationStamp.h
+static stamps::DestinationStamp dstamp;
+#endif
 // The reboot and OTA links' paths have a part chosen at boot. They stop working
 // once the node has rebooted, so a reload cannot reboot it again, and another
 // node's page cannot carry a working link to them.
@@ -451,6 +456,9 @@ void begin(Radio* r, LoRaInterface* l) {
 	// app_data unless the destination has a default: without one, a client that
 	// found the node that way shows it as "Peer <hash>" instead of by name
 	dest.set_default_app_data(Bytes(settings::node_name()));
+#if defined(RRPTR_DSTAMP_TEST)
+	dstamp.begin(dest, "nomadnetwork.node", "nomadnet_dstamp");
+#endif
 	next_announce = millis() + BOOT_ANNOUNCE_DELAY_MS
 		+ RNS::Cryptography::random(1).data()[0] * BOOT_ANNOUNCE_JITTER_STEP_MS;
 	R_INFO("NomadNet page on %s", dest.hash().toHex().c_str());
@@ -458,16 +466,29 @@ void begin(Radio* r, LoRaInterface* l) {
 
 bool announce() {
 	if (!dest) return false;
+#if defined(RRPTR_DSTAMP_TEST)
+	if (!dstamp.ready()) {
+		next_announce = millis();   // the loop sends it once the stamp is found
+		return true;
+	}
+#endif
 	next_announce = millis() + ANNOUNCE_INTERVAL_MS;
 	// Kept up to date for path request answers, in case the name has changed
 	Bytes name(settings::node_name());
+#if defined(RRPTR_DSTAMP_TEST)
+	dstamp.append(name);
+#endif
 	dest.set_default_app_data(name);
 	dest.announce(name);
 	return true;
 }
 
 void loop() {
-	if (dest && lora && lora->online() && (int32_t)(millis() - next_announce) >= 0) announce();
+	if (!dest || !lora || !lora->online() || (int32_t)(millis() - next_announce) < 0) return;
+#if defined(RRPTR_DSTAMP_TEST)
+	if (!dstamp.ready()) return;
+#endif
+	announce();
 }
 
 const RNS::Destination& destination() { return dest; }
