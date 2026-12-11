@@ -7,6 +7,7 @@
 #pragma once
 
 #include <Arduino.h>
+#include <math.h>
 #include <SPI.h>
 
 #include "board/RadioPins.h"
@@ -32,6 +33,9 @@ public:
 
 	// Battery voltage in mV, 0 if the board cannot measure it
 	virtual uint16_t battery_mv() = 0;
+	// The MCU's own die temperature in degrees C, NaN if it cannot be read. A
+	// rough figure (a few degrees either way), and above the air around it.
+	virtual float mcu_temperature_c() { return NAN; }
 	// Per-unit trim of the divider ratio, from the Battery Calibration setting
 	void set_battery_calibration(float factor) { _vbat_calibration = factor; }
 

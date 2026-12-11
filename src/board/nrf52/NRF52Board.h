@@ -9,6 +9,7 @@ public:
 	void begin() override;
 	SPIClass& radio_spi(uint8_t index) override;
 	uint16_t battery_mv() override;
+	float mcu_temperature_c() override;
 	void idle(uint32_t max_ms) override;
 	void reboot() override;
 	void watchdog_begin(uint32_t seconds) override;

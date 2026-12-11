@@ -98,6 +98,11 @@ SPIClass& ESP32Board::radio_spi(uint8_t index) {
 	return radio0_spi;
 }
 
+// The internal temperature sensor (ESP32-S3), started for each reading
+float ESP32Board::mcu_temperature_c() {
+	return temperatureRead();
+}
+
 uint16_t ESP32Board::battery_mv() {
 #if BOARD_VBAT >= 0
 #if defined(BOARD_VBAT_EN)

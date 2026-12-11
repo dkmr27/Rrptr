@@ -155,7 +155,9 @@ static void cmd_stats() {
 		board.reset_reason());
 	if (board.last_crash()) reply("last crash: %s", board.last_crash());
 	if (board.crash_stack()) reply("crash %s", board.crash_stack());
-	reply("battery %u mV", board.battery_mv());
+	float mcu_c = board.mcu_temperature_c();
+	if (isnan(mcu_c)) reply("battery %u mV", board.battery_mv());
+	else reply("battery %u mV, MCU %.1f C", board.battery_mv(), mcu_c);
 	if (status::pool_size()) {
 		reply("pool free %lu of %lu bytes, lowest %lu", (unsigned long)status::pool_free(), (unsigned long)status::pool_size(),
 			(unsigned long)status::pool_lowest());

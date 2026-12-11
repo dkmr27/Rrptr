@@ -12,7 +12,7 @@ The same settings can also be changed over RNS, from the web console that comes 
 |---|---|
 | `ver` (or `version`) | Rrptr version, git hash and build date, and the microReticulum commit |
 | `hw` (or `board`) | Board, MCU, radio chip and its highest TX power, storage, and the bootloader version on nRF52 boards |
-| `stats` | Uptime and reset reason, last crash, battery, free memory, radio state and signal, RX and TX counters with airtime, and the number of paths, known destinations, queued announces and links |
+| `stats` | Uptime and reset reason, last crash, battery and MCU temperature, free memory, radio state and signal, RX and TX counters with airtime, and the number of paths, known destinations, queued announces and links |
 | `bat` | Battery voltage |
 | `mem` | Free memory and microReticulum's table sizes: now, at the lowest point since boot, and at the last crash |
 | `crash` | The last recorded crash or watchdog reset |

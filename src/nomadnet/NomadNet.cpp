@@ -154,7 +154,9 @@ static Bytes admin_page(const Bytes&, const Bytes&, const Bytes&, const Bytes&, 
 	add("Reset: %s\n", board.reset_reason());
 	if (board.last_crash()) add("Last crash: %s\n", board.last_crash());
 	if (board.crash_stack()) add("Crash %s\n", board.crash_stack());
-	add("Battery: %u mV\n", board.battery_mv());
+	float mcu_c = board.mcu_temperature_c();
+	if (isnan(mcu_c)) add("Battery: %u mV\n", board.battery_mv());
+	else add("Battery: %u mV, MCU %.1f C\n", board.battery_mv(), mcu_c);
 	if (status::pool_size()) add("Pool free: %lu bytes, lowest %lu\n", (unsigned long)status::pool_free(), (unsigned long)status::pool_lowest());
 	add("Heap free: %lu bytes, lowest %lu\n", (unsigned long)status::heap_free(), (unsigned long)status::heap_lowest());
 	if (radio && lora && lora->online()) {

@@ -386,6 +386,11 @@ SPIClass& NRF52Board::radio_spi(uint8_t index) {
 	return radio0_spi;
 }
 
+// The TEMP peripheral, through the SoftDevice when it is running; 0.25 degree steps
+float NRF52Board::mcu_temperature_c() {
+	return readCPUTemperature();
+}
+
 uint16_t NRF52Board::battery_mv() {
 #if BOARD_VBAT >= 0
 	uint32_t sum = 0;
