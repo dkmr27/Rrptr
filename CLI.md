@@ -18,6 +18,7 @@ The same settings can also be changed over RNS, from the web console that comes 
 | `crash` | The last recorded crash or watchdog reset |
 | `crash clear` | Forget the recorded crash |
 | `neighbours` | Nodes heard directly since boot, newest first: hash, RSSI, SNR, how long ago, and the name from the announce |
+| `history` | The hourly samples held for collection, newest first: battery, MCU temperature, noise floor lowest and average, packets received and sent, airtime, lowest free memory, and whether the node started or had its radio off. 72 hours are kept; `tools/rrptrhistory.py` fetches them over remote management. |
 | `get id` | The transport identity hash, and the hashes of the destinations the node announces (management, probe, discovery, NomadNet) |
 
 ## Announces
@@ -83,4 +84,4 @@ Each setting has a `set` command, and `get` with the same name shows the current
 
 ## Development builds
 
-A build with `-DRRPTR_DEBUG_LOG` (see platformio.ini) starts with `log both` and adds `test` commands for power measurement and fault checks: `test radio rx|standby|sleep`, `test idle <ms>`, `test uart off`, `test paths <n>`, `test crash`, `test hang` and `test oom`. `help` lists them. They aren't in release builds.
+A build with `-DRRPTR_DEBUG_LOG` (see platformio.ini) starts with `log both` and adds `test` commands for power measurement and fault checks: `test radio rx|standby|sleep`, `test idle <ms>`, `test uart off`, `test paths <n>`, `test crash`, `test hang`, `test oom` and `test hour` (close the history hour now). `help` lists them. They aren't in release builds.

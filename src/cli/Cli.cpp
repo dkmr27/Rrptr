@@ -25,6 +25,7 @@
 #include "discovery/Discovery.h"
 #include "neighbours/Neighbours.h"
 #include "linktest/LinkTest.h"
+#include "history/History.h"
 #include "nomadnet/NomadNet.h"
 #include "reboot/Reboot.h"
 #include "bench/CryptoBench.h"
@@ -670,6 +671,11 @@ static void cmd_test(char* what, char* arg) {
 		return;
 	}
 #endif
+	if (what && !strcmp(what, "hour")) {
+		history::close_now();
+		reply("OK, hour closed");
+		return;
+	}
 	if (what && !strcmp(what, "uart") && arg && !strcmp(arg, "off")) {
 		if (!console.has_uart()) { reply("UART already off"); return; }
 		reply("UART off until reboot");
@@ -725,6 +731,7 @@ static void cmd_help() {
 	reply("get id                     transport identity and destination hashes");
 	reply("an|announce [mgmt|probe|nomad|discovery]  announce now (default all)");
 	reply("neighbours                  nodes heard directly");
+	reply("history                     hourly samples held for collection, newest first");
 	reply("ping [<id>]                 radio link test, both ways, to one node or any in range");
 	reply("prov [<hash> | del <hash>]  list, add or remove remote admin identities");
 	reply("set radio <MHz>,<kHz>,<SF>,<CR>[,<dBm>]");
@@ -756,6 +763,7 @@ static void cmd_help() {
 	reply("test paths <n>              add n fake path entries (erase afterwards)");
 	reply("test crash                  crash on purpose, to check the crash record");
 	reply("test hang                   stop the main loop, to check the watchdog");
+	reply("test hour                   close the history hour now");
 	reply("test oom                    take all the memory pool, to check the out-of-memory record");
 #if defined(RRPTR_TEST_NOCRC)
 	reply("test tx nocrc               send one frame without CRC (receivers drop it)");
@@ -784,6 +792,7 @@ static void run(char* text) {
 	else if (!strcmp(cmd, "prov")) cmd_prov(arg1, arg2);
 	else if (!strcmp(cmd, "neighbours")) cmd_neighbours();
 	else if (!strcmp(cmd, "ping")) cmd_ping(arg1);
+	else if (!strcmp(cmd, "history")) history::print(reply);
 	else if (!strcmp(cmd, "an") || !strcmp(cmd, "announce")) cmd_announce(arg1);
 	else if (!strcmp(cmd, "set")) cmd_set(arg1, arg2);
 	else if (!strcmp(cmd, "get")) cmd_get(arg1);
