@@ -24,6 +24,7 @@
 #include "console/Console.h"
 #include "discovery/Discovery.h"
 #include "neighbours/Neighbours.h"
+#include "linktest/LinkTest.h"
 #include "nomadnet/NomadNet.h"
 #include "reboot/Reboot.h"
 #include "bench/CryptoBench.h"
@@ -255,6 +256,39 @@ static void cmd_neighbours() {
 	}
 }
 
+// Pong lines arrive after the command has finished, so they go straight to the console
+static void print_async(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
+static void print_async(const char* fmt, ...) {
+	char buf[192];
+	va_list args;
+	va_start(args, fmt);
+	vsnprintf(buf, sizeof(buf), fmt, args);
+	va_end(args);
+	console.print(buf);
+	console.print("\r\n");
+}
+
+// ping [<id>]: radio link test to one node, or to any in range. Experimental, see
+// linktest/LinkTest.h: it may be removed or changed to a SINGLE destination.
+static const uint32_t PING_WINDOW_S = 10;
+
+static void cmd_ping(char* arg) {
+	if (!lora || !lora->online()) { reply("Error: radio off"); return; }
+	RNS::Bytes target;
+	if (arg && !parse_hash(arg, target)) { reply("Error: ping [<32 character transport id>]"); return; }
+	if (capture) { reply("Error: ping only runs from the serial console"); return; }
+	try {
+		if (!linktest::ping(arg ? target.data() : nullptr, PING_WINDOW_S, print_async)) {
+			reply("Error: a ping is still running");
+			return;
+		}
+	} catch (const std::exception& e) {
+		reply("Error: %s", e.what());
+		return;
+	}
+	reply("ping sent to %s, listening for %lu s", arg ? arg : "any node in range", (unsigned long)PING_WINDOW_S);
+}
+
 // prov | prov <hash> | prov del <hash>
 static void cmd_prov(char* arg1, char* arg2) {
 	Provisioner& p = Provisioner::instance();
@@ -393,6 +427,13 @@ static void cmd_set(char* what, char* arg) {
 		return;
 	}
 
+	if (!strcmp(what, "linktest")) {
+		bool on;
+		if (!parse_on_off(arg, on)) { reply("Error: set linktest on|off"); return; }
+		if (Provisioner::instance().field(linktest_ns::Id, linktest_ns::Enabled, Value(on)) && commit(linktest_ns::Id)) reply("OK");
+		return;
+	}
+
 	if (!strcmp(what, "location")) {
 		Provisioner& p = Provisioner::instance();
 		if (arg && !strcmp(arg, "off")) {
@@ -455,6 +496,7 @@ static void cmd_get(char* what) {
 		reply("%s%s", discovery_enabled ? "on" : "off", discovery::busy() ? ", finding a stamp" : "");
 		return;
 	}
+	if (!strcmp(what, "linktest"))  { reply("%s", linktest_enabled ? "on" : "off"); return; }
 	if (!strcmp(what, "location")) {
 		if (location_enabled) reply("%.6f,%.6f,%.1f", latitude, longitude, height);
 		else reply("off");
@@ -681,6 +723,7 @@ static void cmd_help() {
 	reply("get id                     transport identity and destination hashes");
 	reply("an|announce [mgmt|probe|nomad|discovery]  announce now (default all)");
 	reply("neighbours                  nodes heard directly");
+	reply("ping [<id>]                 radio link test, both ways, to one node or any in range");
 	reply("prov [<hash> | del <hash>]  list, add or remove remote admin identities");
 	reply("set radio <MHz>,<kHz>,<SF>,<CR>[,<dBm>]");
 	reply("set|get tx <dBm>            chip output power");
@@ -694,6 +737,7 @@ static void cmd_help() {
 #endif
 	reply("set|get discovery on|off    interface discovery announces");
 	reply("set|get location <lat>,<lon>,<height m> | off  location in discovery announces");
+	reply("set|get linktest on|off     answer radio link test pings");
 #if RRPTR_NOMADNET
 	reply("set|get nomadnet on|off     NomadNet pages (after a reboot)");
 #endif
@@ -737,6 +781,7 @@ static void run(char* text) {
 	else if (!strcmp(cmd, "mem")) cmd_mem();
 	else if (!strcmp(cmd, "prov")) cmd_prov(arg1, arg2);
 	else if (!strcmp(cmd, "neighbours")) cmd_neighbours();
+	else if (!strcmp(cmd, "ping")) cmd_ping(arg1);
 	else if (!strcmp(cmd, "an") || !strcmp(cmd, "announce")) cmd_announce(arg1);
 	else if (!strcmp(cmd, "set")) cmd_set(arg1, arg2);
 	else if (!strcmp(cmd, "get")) cmd_get(arg1);

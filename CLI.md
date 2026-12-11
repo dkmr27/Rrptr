@@ -29,6 +29,16 @@ They are normally sent on these schedules:
 - **NomadNet:** about 30 s after boot, then every 2 hours.
 - **Discovery:** when turned on, about 30 s after boot, then every 6 hours.
 
+## Radio link test
+
+`ping [<id>]` measures the radio path both ways to nodes in direct range. With an id (a node's transport id, from its `get id`), only that node answers; with none, any node in range with its responder on answers. Answers are printed as they arrive, for 10 s:
+
+```
+<id> <name>  out: <RSSI> <SNR>  back: <RSSI> <SNR>  <ms>
+```
+
+`out` is how the other node heard the ping, `back` is how this node heard its answer. Pings are never relayed, so only direct neighbours answer. `tools/radiolinktest.py` does the same from a computer running rnsd, and can answer pings there too. **Experimental:** this is a proof of concept. It may be removed, or changed to use a SINGLE destination (encrypted, addressed to one node) in place of the open PLAIN one, which would not work with this version.
+
 ## Remote management
 
 | Command | What it does |
@@ -57,6 +67,7 @@ Each setting has a `set` command, and `get` with the same name shows the current
 | `led` | `tx`, `off` | `tx` | Light the LED while sending |
 | `nomadnet` | `on`, `off` | `on` | NomadNet pages: status, heard neighbours and controls. Takes effect after a reboot. |
 | `discovery` | `on`, `off` | `off` | Interface discovery announces, as Python RNS sends them |
+| `linktest` | `on`, `off` | `off` | Answer radio link test pings, at most one every 15 s |
 | `location` | `<lat>,<lon>,<height m>` or `off` | `off` | Location included in discovery announces |
 
 `get radio` shows the radio settings in the same form as `set radio`, ready to copy to another node.

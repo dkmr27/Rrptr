@@ -84,6 +84,11 @@ namespace settings {
 		constexpr uint16_t Destination = 6;        // read-only
 		// next-id: 7
 	}
+	namespace linktest_ns {
+		constexpr uint16_t Id = 213;
+		constexpr uint16_t Enabled = 1;
+		// next-id: 2
+	}
 
 	enum LedMode : uint8_t { LED_OFF = 0, LED_TX = 1 };
 	enum ChannelAccessMode : uint8_t { CHANNEL_LBT = 0, CHANNEL_CAD = 1 };
@@ -103,6 +108,8 @@ namespace settings {
 	extern bool discovery_enabled;
 	extern bool location_enabled;
 	extern double latitude, longitude, height;
+	// Radio link test responder (linktest/LinkTest.h)
+	extern bool linktest_enabled;
 
 	// Name to show: the setting, or "Rrptr-" plus the last 4 hex digits of the
 	// transport identity

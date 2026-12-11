@@ -27,6 +27,7 @@ bool nomadnet_enabled = true;
 bool discovery_enabled = false;
 bool location_enabled = false;
 double latitude = 0, longitude = 0, height = 0;
+bool linktest_enabled = false;
 
 static Radio* radio0_instance = nullptr;
 static bool radio_changed = false;
@@ -182,6 +183,12 @@ void register_namespaces() {
 			[]() { return (ffloat_t)height; })
 		.metric_bytes("Destination", discovery_ns::Destination,
 			[]() { return discovery::destination() ? discovery::destination().hash() : RNS::Bytes{}; })
+		.end();
+
+	p.register_namespace("Rrptr Radio Link Test", linktest_ns::Id)
+		.field_bool("Responder", linktest_ns::Enabled, FF_LIVE_APPLY, false,
+			[](const Value& v) { linktest_enabled = v.as_bool(); return true; },
+			[]() { return linktest_enabled; })
 		.end();
 }
 

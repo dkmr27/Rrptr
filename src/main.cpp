@@ -23,6 +23,7 @@
 #include "discovery/Discovery.h"
 #include "stamps/DestinationStamp.h"
 #include "neighbours/Neighbours.h"
+#include "linktest/LinkTest.h"
 #include "nomadnet/NomadNet.h"
 #include "reboot/Reboot.h"
 #include "status/Status.h"
@@ -75,6 +76,7 @@ static void reticulum_setup() {
 		reticulum.start();
 		apply_radio();
 		neighbours::begin(lora_interface);
+		linktest::begin(lora_interface);
 		nomadnet::begin(radio, lora);
 		discovery::begin(lora);
 		R_INFO("Started, pool free %lu of %lu bytes, heap free %lu bytes", (unsigned long)status::pool_free(),
@@ -252,9 +254,10 @@ void loop() {
 	nomadnet::loop();
 	discovery::loop();
 	stamps::loop();
+	linktest::loop();
 
 	// Sleep until the radio interrupts or the idle time is up. Packets waiting
 	// to go out (e.g. held off by listen-before-talk) are retried every 2 ms, and
 	// finding a discovery or destination stamp carries on just as quickly.
-	board.idle((lora && lora->queued()) || discovery::busy() || stamps::busy() ? 2 : cli::loop_idle_ms);
+	board.idle((lora && lora->queued()) || discovery::busy() || stamps::busy() || linktest::busy() ? 2 : cli::loop_idle_ms);
 }
