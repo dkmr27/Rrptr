@@ -2,7 +2,7 @@
 // Skyworks SKY66122-11 front end) in the IO slot, and a RAK15001 flash module,
 // which Rrptr needs for its storage.
 //
-// Not yet tested on hardware. Two requirements:
+// Two requirements:
 //  - The RAK15001 must be in slot A. Its /WP and /HOLD are on the slot's IO lines,
 //    and in the other slots those are the RAK13302's.
 //  - The RAK13302 needs a 0 ohm resistor moved from R7 to R4, which puts the
