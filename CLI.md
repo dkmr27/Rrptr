@@ -1,0 +1,75 @@
+# Rrptr serial CLI
+
+The CLI runs on the board's USB serial port at 115200 baud. Boards with a spare UART also have it on the UART pins, at the same speed. Type `help` for a short list of the commands.
+
+Settings are saved as soon as they are set. Most take effect straight away; those that need a reboot say so in their reply. Radio changes are applied once nothing is being sent.
+
+The same settings can also be changed over RNS, from the web console that comes with [microReticulum_Firmware](https://github.com/attermann/microReticulum_Firmware), by an identity added with `prov`.
+
+## Information
+
+| Command | What it shows |
+|---|---|
+| `ver` (or `version`) | Rrptr version, git hash and build date, and the microReticulum commit |
+| `hw` (or `board`) | Board, MCU, radio chip and its highest TX power, storage, and the bootloader version on nRF52 boards |
+| `stats` | Uptime and reset reason, last crash, battery, free memory, radio state and signal, RX and TX counters with airtime, and the number of paths, known destinations, queued announces and links |
+| `bat` | Battery voltage |
+| `mem` | Free memory and microReticulum's table sizes: now, at the lowest point since boot, and at the last crash |
+| `crash` | The last recorded crash or watchdog reset |
+| `crash clear` | Forget the recorded crash |
+| `neighbours` | Nodes heard directly since boot, newest first: hash, RSSI, SNR, how long ago, and the name from the announce |
+| `get id` | The transport identity hash, and the hashes of the destinations the node announces (management, probe, discovery, NomadNet) |
+
+## Announces
+
+`announce [mgmt|probe|nomad|discovery]`, or `an` for short, sends an announce now instead of waiting for the next one. With no argument, it sends all of them.
+
+They are normally sent on these schedules:
+- **Management and probe:** every 2 hours.
+- **NomadNet:** about 30 s after boot, then every 2 hours.
+- **Discovery:** when turned on, about 30 s after boot, then every 6 hours.
+
+## Remote management
+
+| Command | What it does |
+|---|---|
+| `prov` | List the identities allowed to manage the node remotely |
+| `prov <hash>` | Allow an identity, given as its 32-character hash |
+| `prov del <hash>` | Remove an identity |
+
+Up to 32 identities can be allowed. Changes take effect after a reboot.
+
+An allowed identity can then use `rnstatus -R <transport id> -i <identity file>` and the web console. Get the transport id with `get id`.
+
+## Settings
+
+Each setting has a `set` command, and `get` with the same name shows the current value.
+
+| Setting | Values | Default | What it does |
+|---|---|---|---|
+| `radio` | `<MHz>,<kHz>,<SF>,<CR>[,<dBm>]` | not set | Frequency, bandwidth, spreading factor, coding rate (5 to 8, for 4/5 to 4/8) and optionally TX power. The radio stays off until this is set. A setting the radio can't use is refused and nothing changes. |
+| `tx` | `<dBm>` | 10 | TX power: the radio chip's drive power. Above the board's limit, it is saved as the limit. Boards with a front-end module put out more at the antenna. |
+| `name` | `<name>`, up to 32 characters | `Rrptr-` and the last 4 hex digits of the identity | The node's name, shown in announces and on NomadNet pages. It may contain spaces. |
+| `cad` | `on`, `off` | `off` | Channel access before sending. `on` scans for LoRa activity (CAD); `off` only listens for a packet being received. |
+| `rxgain` | `on`, `off` | `on` on most boards | RX boosted gain: about 3 dB better sensitivity for about 0.5 mA more current |
+| `lna` | `on`, `off` | `on` | Boards with a bypassable front-end LNA only, such as the Heltec V4: `off` bypasses it |
+| `agcreset` | `<minutes>`, `0` or `off` | `off` | Reset the radio's automatic gain control at this interval |
+| `led` | `tx`, `off` | `tx` | Light the LED while sending |
+| `nomadnet` | `on`, `off` | `on` | NomadNet pages: status, heard neighbours and controls. Takes effect after a reboot. |
+| `discovery` | `on`, `off` | `off` | Interface discovery announces, as Python RNS sends them |
+| `location` | `<lat>,<lon>,<height m>` or `off` | `off` | Location included in discovery announces |
+
+`get radio` shows the radio settings in the same form as `set radio`, ready to copy to another node.
+
+## Maintenance
+
+| Command | What it does |
+|---|---|
+| `reboot` | Restart. Links are closed first and the clock is saved. |
+| `ota` | Firmware update: Bluetooth on nRF52 boards, Wi-Fi on ESP32 boards. It explains what happens and asks you to confirm with `ota yes`. The node is off the air until the update finishes or it is reset. |
+| `erase` | Factory reset: wipes all settings, the transport identity and all tables, then reboots. Asks you to confirm with `erase yes`. The node comes back with a new identity. |
+| `log [on\|both\|off]` | Log output on the console: `on` for Rrptr's messages, `both` for microReticulum's as well. With no argument, it shows the current mode. Logging is off after every boot. |
+
+## Development builds
+
+A build with `-DRRPTR_DEBUG_LOG` (see platformio.ini) starts with `log both` and adds `test` commands for power measurement and fault checks: `test radio rx|standby|sleep`, `test idle <ms>`, `test uart off`, `test paths <n>`, `test crash`, `test hang` and `test oom`. `help` lists them. They aren't in release builds.

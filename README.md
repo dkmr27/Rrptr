@@ -6,6 +6,8 @@ Development status: alpha
 
 License: MIT
 
+Compatibility: this version works with Reticulum (RNS) 1.6.1 or lower. The announce stamps added in RNS 1.6.2 are not supported yet.
+
 ## What is Rrptr?
 
 * Rrptr is not an RNode, but Rrptr talks over LoRa to existing RNode-based Reticulum nodes.
@@ -60,6 +62,33 @@ During development, `-t upload` only writes Rrptr. To flash the updater by itsel
 ```
 pio run -e lilygo_t3s3_updater -t upload --upload-port <port>
 ```
+
+## Quick bring-up
+
+Connect to the board's USB serial port at 115200 baud (PuTTY, `pio device monitor`, or any serial terminal) and press Enter for a `>` prompt. A new node has its radio off until it is configured.
+
+1. Set the radio to match the RNodes it should talk to: frequency in MHz, bandwidth in kHz, spreading factor, coding rate and, optionally, TX power in dBm:
+   ```
+   set radio 925.875,250,9,5,10
+   ```
+2. Optionally, give it a name:
+   ```
+   set name My Rrptr
+   ```
+3. Allow your own Reticulum identity to manage it remotely, using that identity's 32-character hash:
+   ```
+   prov <identity hash>
+   ```
+4. Reboot so the remote management list takes effect:
+   ```
+   reboot
+   ```
+5. Note its transport id for `rnstatus -R` and the web console:
+   ```
+   get id
+   ```
+
+`stats` then shows the radio online and the traffic it hears. All the commands are in [CLI.md](CLI.md).
 
 ## Firmware updates
 
