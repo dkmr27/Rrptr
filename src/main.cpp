@@ -261,6 +261,8 @@ void loop() {
 
 	// Sleep until the radio interrupts or the idle time is up. Packets waiting
 	// to go out (e.g. held off by listen-before-talk) are retried every 2 ms, and
-	// finding a discovery or destination stamp carries on just as quickly.
-	board.idle((lora && lora->queued()) || discovery::busy() || stamps::busy() || linktest::busy() ? 2 : cli::loop_idle_ms);
+	// finding a stamp (Rrptr's discovery stamp, or microReticulum's RNS 1.6
+	// stamps) carries on just as quickly.
+	board.idle((lora && lora->queued()) || discovery::busy() || stamps::busy() || linktest::busy()
+		|| RNS::Transport::stamp_jobs_pending() ? 2 : cli::loop_idle_ms);
 }
