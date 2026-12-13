@@ -48,8 +48,8 @@ Board& board = nrf52_board;
 //
 // microReticulum also resets the board itself when its memory pool runs out
 // (Reticulum::loop(), Interface::handle_incoming() and send_outgoing() catch
-// bad_alloc and call NVIC_SystemReset). That is no fault, so the patch in
-// scripts/patch_microreticulum.py sends them to rrptr_out_of_memory() below,
+// bad_alloc and call NVIC_SystemReset). That is no fault, so Rrptr's
+// microReticulum fork (branch rrptr) sends them to rrptr_out_of_memory() below,
 // which records it the same way.
 //
 // GPREGRET2 (GPREGRET is the bootloader's) says why the last reset happened:

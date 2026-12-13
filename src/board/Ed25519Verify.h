@@ -5,7 +5,7 @@
 //   ESP32     libsodium, in the Arduino core (board/esp32/Ed25519Sodium.cpp), 47 ms
 //
 // microReticulum's Ed25519PublicKey::verify calls rrptr_ed25519_verify() first
-// (scripts/patch_microreticulum.py). It returns true only if the signature was
+// (Rrptr's microReticulum fork, branch rrptr). It returns true only if the signature was
 // found valid. False means invalid or not checked, and the caller checks it in
 // software as before, so a fault can cost time but never rejects a good
 // signature.
