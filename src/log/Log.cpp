@@ -7,7 +7,10 @@
 
 namespace rlog {
 
-#if defined(RRPTR_DEBUG_LOG)
+#if defined(RRPTR_DEBUG_LOG) && defined(RRPTR_TRACE_LOG)
+static const RNS::LogLevel max_level = RNS::LOG_TRACE;
+static Mode current = BOTH;
+#elif defined(RRPTR_DEBUG_LOG)
 static const RNS::LogLevel max_level = RNS::LOG_DEBUG;
 static Mode current = BOTH;
 #else
