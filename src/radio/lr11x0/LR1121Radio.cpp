@@ -65,7 +65,7 @@ int16_t LR1121Radio::chip_init(uint8_t sync_word, uint16_t preamble_len) {
 }
 
 int16_t LR1121Radio::begin(const RadioConfig& c) {
-	int16_t state = chip_init(c.sync_word, c.preamble_len);
+	int16_t state = chip_init(c.sync_word, radio_preamble_symbols(c));
 	if (state != RADIOLIB_ERR_NONE) return state;
 	return configure(c);
 }
@@ -121,7 +121,7 @@ int16_t LR1121Radio::chip_set_frequency(uint32_t freq_hz) {
 			// After 2.4 GHz use every sub-GHz image calibration fails until the
 			// chip is reset, so start it again. That loses the modem settings,
 			// which are put back; the caller applies the power after this.
-			state = chip_init(_config.sync_word, _config.preamble_len);
+			state = chip_init(_config.sync_word, radio_preamble_symbols(_config));
 			if (state == RADIOLIB_ERR_NONE) state = chip_set_modem(_config);
 			if (state != RADIOLIB_ERR_NONE) return state;
 		}
@@ -142,7 +142,7 @@ int16_t LR1121Radio::chip_set_modem(const RadioConfig& c) {
 	if ((state = _chip.setSpreadingFactor(c.sf)) != RADIOLIB_ERR_NONE) return state;
 	if ((state = _chip.setCodingRate(c.cr)) != RADIOLIB_ERR_NONE) return state;
 	if ((state = _chip.setSyncWord(c.sync_word)) != RADIOLIB_ERR_NONE) return state;
-	if ((state = _chip.setPreambleLength(c.preamble_len)) != RADIOLIB_ERR_NONE) return state;
+	if ((state = _chip.setPreambleLength(radio_preamble_symbols(c))) != RADIOLIB_ERR_NONE) return state;
 	if ((state = _chip.explicitHeader()) != RADIOLIB_ERR_NONE) return state;
 	if ((state = _chip.setRxBoostedGainMode(c.rx_boosted_gain)) != RADIOLIB_ERR_NONE) return state;
 	return _chip.setCRC(2);

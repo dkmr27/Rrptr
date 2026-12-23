@@ -34,9 +34,6 @@ class Radio;
 #ifndef RRPTR_DEFAULT_TX_DBM
 	#define RRPTR_DEFAULT_TX_DBM 10
 #endif
-#ifndef RRPTR_DEFAULT_PREAMBLE
-	#define RRPTR_DEFAULT_PREAMBLE 18
-#endif
 
 namespace settings {
 
@@ -56,7 +53,7 @@ namespace settings {
 		constexpr uint16_t CodingRate = 4;
 		constexpr uint16_t TxPower = 5;
 		constexpr uint16_t AgcResetMinutes = 6;
-		constexpr uint16_t Preamble = 7;
+		// 7: retired (Preamble, now worked out from the modem settings); do not reuse
 		constexpr uint16_t RxBoostedGain = 8;
 		constexpr uint16_t ChannelAccess = 9;
 		constexpr uint16_t FemLna = 10;            // only on boards that can bypass it

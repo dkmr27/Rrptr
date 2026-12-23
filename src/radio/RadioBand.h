@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include <math.h>
 #include <stdint.h>
 
 enum class RadioBand : uint8_t {
@@ -54,7 +55,20 @@ struct RadioConfig {
 	uint8_t  cr;                // 5 to 8
 	int8_t   power_dbm;         // chip power, clamped to the ceiling
 	uint8_t  sync_word;
-	uint16_t preamble_len;
 	bool     rx_boosted_gain;   // better sensitivity, more receive current
 	bool     fem_lna;           // front-end module's receive LNA, on boards that can bypass it
 };
+
+// Preamble length in symbols, the same as RNode firmware uses for these modem
+// settings: 24 ms (6 ms above 30 kbit/s), and at least 18 symbols. It has to
+// match: an SX1262 set for a shorter preamble than the sender's misses most
+// packets, without reporting an error.
+inline uint16_t radio_preamble_symbols(const RadioConfig& c) {
+	const float min_symbols = 18.0f;
+	if (c.bandwidth_hz == 0 || c.cr == 0) return (uint16_t)min_symbols;
+	float symbols_per_s = (float)c.bandwidth_hz / (float)(1UL << c.sf);
+	float bits_per_s = symbols_per_s * c.sf * 4.0f / c.cr;
+	float target_s = bits_per_s > 30000.0f ? 0.006f : 0.024f;
+	float symbols = ceilf(target_s * symbols_per_s);
+	return (uint16_t)(symbols > min_symbols ? symbols : min_symbols);
+}

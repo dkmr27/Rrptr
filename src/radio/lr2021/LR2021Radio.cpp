@@ -46,10 +46,10 @@ int16_t LR2021Radio::begin(const RadioConfig& c) {
 	// Start on sub-GHz at the PA minimum; configure() then moves to `c` with the
 	// power clamped for its band
 	int16_t state = _chip.begin(434.0f, 125.0f, 9, 7, c.sync_word, PARK_POWER_DBM,
-		c.preamble_len, _pins.tcxo_volts);
+		radio_preamble_symbols(c), _pins.tcxo_volts);
 	if (state == RADIOLIB_ERR_SPI_CMD_FAILED || state == RADIOLIB_ERR_SPI_CMD_INVALID) {
 		// Some modules have a crystal rather than a TCXO
-		state = _chip.begin(434.0f, 125.0f, 9, 7, c.sync_word, PARK_POWER_DBM, c.preamble_len, 0.0f);
+		state = _chip.begin(434.0f, 125.0f, 9, 7, c.sync_word, PARK_POWER_DBM, radio_preamble_symbols(c), 0.0f);
 	}
 	if (state != RADIOLIB_ERR_NONE) return state;
 	_chip_freq_hz = 434000000UL;
@@ -129,7 +129,7 @@ int16_t LR2021Radio::chip_set_modem(const RadioConfig& c) {
 	if ((state = _chip.setSpreadingFactor(c.sf)) != RADIOLIB_ERR_NONE) return state;
 	if ((state = _chip.setCodingRate(c.cr)) != RADIOLIB_ERR_NONE) return state;
 	if ((state = _chip.setSyncWord(c.sync_word)) != RADIOLIB_ERR_NONE) return state;
-	if ((state = _chip.setPreambleLength(c.preamble_len)) != RADIOLIB_ERR_NONE) return state;
+	if ((state = _chip.setPreambleLength(radio_preamble_symbols(c))) != RADIOLIB_ERR_NONE) return state;
 	if ((state = _chip.explicitHeader()) != RADIOLIB_ERR_NONE) return state;
 	if ((state = _chip.setRxBoostedGainMode(c.rx_boosted_gain ? BOOSTED_GAIN_LEVEL : 0)) != RADIOLIB_ERR_NONE) return state;
 	return _chip.setCRC(2);

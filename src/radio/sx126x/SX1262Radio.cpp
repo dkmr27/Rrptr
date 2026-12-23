@@ -24,7 +24,7 @@ SX1262Radio::SX1262Radio(uint8_t index, const RadioPins& pins, SPIClass& spi)
 
 int16_t SX1262Radio::begin(const RadioConfig& c) {
 	int16_t state = _chip.begin(c.freq_hz / 1e6f, c.bandwidth_hz / 1e3f, c.sf, c.cr,
-		c.sync_word, 0, c.preamble_len, _pins.tcxo_volts, false);
+		c.sync_word, 0, radio_preamble_symbols(c), _pins.tcxo_volts, false);
 	if (state != RADIOLIB_ERR_NONE) return state;
 
 	if (_pins.dio2_rf_switch) {
@@ -93,7 +93,7 @@ int16_t SX1262Radio::chip_set_modem(const RadioConfig& c) {
 	if ((state = _chip.setSpreadingFactor(c.sf)) != RADIOLIB_ERR_NONE) return state;
 	if ((state = _chip.setCodingRate(c.cr)) != RADIOLIB_ERR_NONE) return state;
 	if ((state = _chip.setSyncWord(c.sync_word)) != RADIOLIB_ERR_NONE) return state;
-	if ((state = _chip.setPreambleLength(c.preamble_len)) != RADIOLIB_ERR_NONE) return state;
+	if ((state = _chip.setPreambleLength(radio_preamble_symbols(c))) != RADIOLIB_ERR_NONE) return state;
 	if ((state = _chip.explicitHeader()) != RADIOLIB_ERR_NONE) return state;
 	if ((state = _chip.setRxBoostedGainMode(c.rx_boosted_gain)) != RADIOLIB_ERR_NONE) return state;
 	if (_pins.txen_lna_bypass && _pins.txen >= 0) {

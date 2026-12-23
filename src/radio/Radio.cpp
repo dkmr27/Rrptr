@@ -84,7 +84,6 @@ bool Radio::config_supported(const RadioConfig& c) const {
 	if (c.sf < info->sf_min || c.sf > info->sf_max) return false;
 	if (c.cr < info->cr_min || c.cr > info->cr_max) return false;
 	if (!accepts_bandwidth(band, c.bandwidth_hz)) return false;
-	if (!accepts_preamble(c.preamble_len)) return false;
 	if (c.power_dbm < info->power_min_dbm) return false;
 	return true;
 }

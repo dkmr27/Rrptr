@@ -22,7 +22,6 @@ public:
 
 protected:
 	bool    accepts_bandwidth(RadioBand band, uint32_t bw_hz) const override;
-	bool    accepts_preamble(uint16_t len) const override { (void)len; return true; }
 	int16_t chip_set_frequency(uint32_t freq_hz) override;
 	int16_t chip_set_output_power(int8_t power_dbm) override;
 	int16_t chip_set_modem(const RadioConfig& config) override;

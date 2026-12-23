@@ -56,8 +56,8 @@ static void apply_radio() {
 	}
 	lora->set_online(true);
 	const RadioConfig& c = radio->config();
-	R_INFO("Radio 0 on %.3f MHz, %.1f kHz, SF%u, CR4/%u, %d dBm", c.freq_hz / 1e6f,
-		c.bandwidth_hz / 1e3f, c.sf, c.cr, radio->applied_power_dbm());
+	R_INFO("Radio 0 on %.3f MHz, %.1f kHz, SF%u, CR4/%u, preamble %u, %d dBm", c.freq_hz / 1e6f,
+		c.bandwidth_hz / 1e3f, c.sf, c.cr, radio_preamble_symbols(c), radio->applied_power_dbm());
 }
 
 static void reticulum_setup() {

@@ -18,7 +18,7 @@ std::string name;
 uint8_t led_mode = LED_TX;
 RadioConfig radio0 = {
 	RRPTR_DEFAULT_FREQ_HZ, RRPTR_DEFAULT_BW_HZ, RRPTR_DEFAULT_SF, RRPTR_DEFAULT_CR,
-	RRPTR_DEFAULT_TX_DBM, 0x12, RRPTR_DEFAULT_PREAMBLE, RADIO0_RX_BOOSTED_GAIN, true,
+	RRPTR_DEFAULT_TX_DBM, 0x12, RADIO0_RX_BOOSTED_GAIN, true,
 };
 uint16_t agc_reset_minutes = 0;
 uint8_t channel_access = CHANNEL_LBT;
@@ -72,7 +72,6 @@ static void radio_commit_check(Namespace& ns) {
 	if (ns.draft(radio::SpreadingFactor, v)) c.sf = v.as_int();
 	if (ns.draft(radio::CodingRate, v))      c.cr = v.as_int();
 	if (ns.draft(radio::TxPower, v))         c.power_dbm = v.as_int();
-	if (ns.draft(radio::Preamble, v))        c.preamble_len = v.as_int();
 
 	if (c.freq_hz == 0) return;  // radio off: nothing to check
 	if (radio0_instance && !radio0_instance->config_supported(c)) {
@@ -129,9 +128,6 @@ void register_namespaces() {
 		.field_int("AGC Reset Minutes", radio::AgcResetMinutes, FF_LIVE_APPLY, 0, 0, 1440,
 			[](const Value& v) { agc_reset_minutes = v.as_int(); return true; },
 			[]() { return (fint_t)agc_reset_minutes; })
-		.field_int("Preamble", radio::Preamble, FF_LIVE_APPLY, RRPTR_DEFAULT_PREAMBLE, 6, 64,
-			radio_setter([](fint_t x) { radio0.preamble_len = x; }),
-			[]() { return (fint_t)radio0.preamble_len; })
 		.field_bool("RX Boosted Gain", radio::RxBoostedGain, FF_LIVE_APPLY, RADIO0_RX_BOOSTED_GAIN,
 			[](const Value& v) { radio0.rx_boosted_gain = v.as_bool(); radio_changed = true; return true; },
 			[]() { return radio0.rx_boosted_gain; })
