@@ -2,6 +2,14 @@
 
 #include "radio/Radio.h"
 
+// ExpressLRS receivers carry ExpressLRS's own firmware in the LR1121, which reports
+// another device type that RadioLib refuses. It takes the same LoRa commands.
+class LR1121Chip : public LR1121 {
+public:
+	using LR1121::LR1121;
+	void expect_elrs_firmware() { chipType = 0xF3; }
+};
+
 class LR1121Radio : public Radio {
 public:
 	LR1121Radio(uint8_t index, const RadioPins& pins, SPIClass& spi);
@@ -40,7 +48,7 @@ protected:
 private:
 	int16_t chip_init(uint8_t sync_word, uint16_t preamble_len);
 
-	LR1121   _chip;
+	LR1121Chip _chip;
 	uint32_t _chip_freq_hz = 0;     // frequency the chip is on, for band changes
 	bool     _restart_rx = false;   // a header error left the chip in standby
 	uint32_t _rx_activity_at = 0;

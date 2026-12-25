@@ -40,6 +40,8 @@ static void set_led(bool on) {
 #if BOARD_LED >= 0
 	pinMode(BOARD_LED, OUTPUT);
 	digitalWrite(BOARD_LED, on == (BOARD_LED_ACTIVE_HIGH != 0) ? HIGH : LOW);
+#elif defined(BOARD_LED_RGB)
+	neopixelWrite(BOARD_LED_RGB, 0, 0, on ? 16 : 0);  // dim blue
 #endif
 }
 

@@ -8,6 +8,10 @@
 #include <new>
 #include <vector>
 
+#if defined(RRPTR_MCU_ESP32)
+#include <soc/rtc_cntl_reg.h>
+#endif
+
 #include <microReticulum/Transport.h>
 #include <microReticulum/Identity.h>
 #include <microReticulum/Cryptography/Random.h>
@@ -595,6 +599,15 @@ static void cmd_test(char* what, char* arg) {
 		console.flush();
 		__builtin_trap();
 	}
+#if defined(RRPTR_MCU_ESP32) && CONFIG_IDF_TARGET_ESP32C3
+	// The ROM's serial bootloader, on a board without reset and boot lines
+	if (what && !strcmp(what, "bootloader")) {
+		reply("Restarting in the ROM bootloader, power cycle to leave it");
+		console.flush();
+		REG_WRITE(RTC_CNTL_OPTION1_REG, RTC_CNTL_FORCE_DOWNLOAD_BOOT);
+		esp_restart();
+	}
+#endif
 	// Stops the main loop the way a deadlock does, waiting without end, to
 	// check the watchdog resets the board and records where
 	if (what && !strcmp(what, "hang")) {
@@ -763,6 +776,9 @@ static void cmd_help() {
 	reply("test paths <n>              add n fake path entries (erase afterwards)");
 	reply("test crash                  crash on purpose, to check the crash record");
 	reply("test hang                   stop the main loop, to check the watchdog");
+#if defined(RRPTR_MCU_ESP32) && CONFIG_IDF_TARGET_ESP32C3
+	reply("test bootloader             restart in the ROM's serial bootloader");
+#endif
 	reply("test hour                   close the history hour now");
 	reply("test oom                    take all the memory pool, to check the out-of-memory record");
 #if defined(RRPTR_TEST_NOCRC)

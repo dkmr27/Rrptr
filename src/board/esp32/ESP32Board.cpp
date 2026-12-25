@@ -20,8 +20,13 @@ static const uint32_t AWAKE_IDLE_MS = 50;
 
 static uint32_t awake_until = 0;
 
-// The radio gets its own SPI host; the default SPI (FSPI) is left free
+// The radio gets its own SPI host; the default SPI (FSPI) is left free. The
+// ESP32-C3 has only the one.
+#if CONFIG_IDF_TARGET_ESP32C3
+static SPIClass radio0_spi(FSPI);
+#else
 static SPIClass radio0_spi(HSPI);
+#endif
 
 // Given by wake(), taken by idle(). A wake that comes before idle() is kept,
 // so an interrupt just before the loop goes idle is not missed.
@@ -98,7 +103,7 @@ SPIClass& ESP32Board::radio_spi(uint8_t index) {
 	return radio0_spi;
 }
 
-// The internal temperature sensor (ESP32-S3), started for each reading
+// The internal temperature sensor, started for each reading
 float ESP32Board::mcu_temperature_c() {
 	return temperatureRead();
 }

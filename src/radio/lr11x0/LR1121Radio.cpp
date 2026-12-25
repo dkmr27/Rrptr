@@ -13,8 +13,13 @@
 // Limits match RadioLib's checks in LR1120::setFrequency / checkOutputPower and
 // LR11x0::setSpreadingFactor / setCodingRate. The sub-GHz minimum is the low
 // power PA's. Only the 2.4 GHz ISM range is listed. Board ceilings come on top.
+#ifndef RADIO0_LR11X0_HP_PA_ONLY
+	#define RADIO0_LR11X0_HP_PA_ONLY 0
+#endif
+// A board with only the high power PA's output in use cannot go as low
+static const int8_t SUBGHZ_MIN_POWER_DBM = RADIO0_LR11X0_HP_PA_ONLY ? -9 : -17;
 static const RadioBandInfo LR1121_BANDS[] = {
-	{ RadioBand::SubGhz,  150000000UL, 960000000UL,  -17, 22, 5, 12, 5, 8 },
+	{ RadioBand::SubGhz,  150000000UL, 960000000UL,  SUBGHZ_MIN_POWER_DBM, 22, 5, 12, 5, 8 },
 	{ RadioBand::Band2G4, 2400000000UL, 2500000000UL, -18, 13, 5, 12, 5, 8 },
 };
 
@@ -45,6 +50,11 @@ LR1121Radio::LR1121Radio(uint8_t index, const RadioPins& pins, SPIClass& spi)
 int16_t LR1121Radio::chip_init(uint8_t sync_word, uint16_t preamble_len) {
 	int16_t state = _chip.begin(434.0f, 125.0f, 9, 7, sync_word, START_POWER_DBM,
 		preamble_len, _pins.tcxo_volts);
+	if (state == RADIOLIB_ERR_CHIP_NOT_FOUND) {
+		_chip.expect_elrs_firmware();
+		state = _chip.begin(434.0f, 125.0f, 9, 7, sync_word, START_POWER_DBM,
+			preamble_len, _pins.tcxo_volts);
+	}
 	if (state != RADIOLIB_ERR_NONE) return state;
 	_chip_freq_hz = 434000000UL;
 	// RadioLib's begin() selects the LDO regulator; the boards are designed for DC-DC
@@ -132,8 +142,9 @@ int16_t LR1121Radio::chip_set_frequency(uint32_t freq_hz) {
 }
 
 int16_t LR1121Radio::chip_set_output_power(int8_t power_dbm) {
-	// RadioLib picks the PA from the frequency and power
-	return _chip.setOutputPower(power_dbm, false, PA_RAMP_US);
+	// RadioLib picks the PA from the frequency and power, unless told to use the
+	// high power one
+	return _chip.setOutputPower(power_dbm, RADIO0_LR11X0_HP_PA_ONLY, PA_RAMP_US);
 }
 
 int16_t LR1121Radio::chip_set_modem(const RadioConfig& c) {

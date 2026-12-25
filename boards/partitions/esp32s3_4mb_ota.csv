@@ -1,4 +1,4 @@
-# 4 MB ESP32-S3: Rrptr in app0, the OTA updater in app1. The filesystem stays where
+# 4 MB ESP32-S3 and ESP32-C3: Rrptr in app0, the OTA updater in app1. The filesystem stays where
 # Arduino's default.csv has it, so a board moving to this layout keeps its data.
 # Name,   Type, SubType, Offset,  Size, Flags
 nvs,      data, nvs,     0x9000,  0x5000,

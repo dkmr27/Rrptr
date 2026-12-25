@@ -3,7 +3,8 @@
 // on average. In software (microReticulum's miner) an nRF52840 manages about
 // 11,500 attempts a second; in hardware:
 //   nRF52840  the CC310 (board/nrf52/Cc310.cpp), about 46,000 a second
-//   ESP32-S3  the SHA engine (board/esp32/StampSha.cpp), about 93,000 at 80 MHz
+//   ESP32     the SHA engine (board/esp32/StampSha.cpp), about 93,000 at 80 MHz
+//             on the S3 and 95,000 on the C3
 //
 // microReticulum's Stamps::mine_stamp() calls rrptr_stamp_search() in batches
 // (the Rrptr fork, rrptr branch). A stamp found in hardware is checked in

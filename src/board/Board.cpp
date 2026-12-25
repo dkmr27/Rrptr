@@ -20,6 +20,8 @@ void Board::begin() {
 #if BOARD_LED >= 0
 	pinMode(BOARD_LED, OUTPUT);
 	led(false);
+#elif defined(BOARD_LED_RGB)
+	led(false);
 #endif
 #if BOARD_BUTTON >= 0
 	pinMode(BOARD_BUTTON, INPUT_PULLUP);
@@ -29,6 +31,8 @@ void Board::begin() {
 void Board::led(bool on) {
 #if BOARD_LED >= 0
 	digitalWrite(BOARD_LED, (on == (bool)BOARD_LED_ACTIVE_HIGH) ? HIGH : LOW);
+#elif defined(BOARD_LED_RGB)
+	neopixelWrite(BOARD_LED_RGB, on ? 16 : 0, 0, 0);  // dim red (ESP32 core)
 #else
 	(void)on;
 #endif
