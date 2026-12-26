@@ -37,8 +37,27 @@ static ESP32Board esp32_board;
 Board& board = esp32_board;
 #endif
 
+#if CONFIG_IDF_TARGET_ESP32C3
+// The ESP32-C3's SDK lets every pin float during light sleep. The pins that control
+// the radio must keep their level: a front-end's enable would drop, and the node
+// would sleep with its receiver off.
+static void hold_pins_in_sleep() {
+	static const int8_t pins[] = { RADIO0_CS, RADIO0_RESET, RADIO0_RXEN, RADIO0_TXEN, BOARD_RAIL_EN };
+	for (int8_t pin : pins) {
+		if (pin >= 0) gpio_sleep_sel_dis((gpio_num_t)pin);
+	}
+#if defined(BOARD_PINS_HIGH)
+	static const uint8_t pins_high[] = BOARD_PINS_HIGH;
+	for (uint8_t pin : pins_high) gpio_sleep_sel_dis((gpio_num_t)pin);
+#endif
+}
+#endif
+
 void ESP32Board::begin() {
 	Board::begin();
+#if CONFIG_IDF_TARGET_ESP32C3
+	hold_pins_in_sleep();
+#endif
 	wake_sem = xSemaphoreCreateBinary();
 	setCpuFrequencyMhz(80);
 	stay_awake();
