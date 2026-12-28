@@ -35,7 +35,7 @@ AI disclosure: I have leveraged AI in the creation of this code, but not without
 | `geprc_nano900_lr1121` | GEPRC Nano 900MHz V3 ExpressLRS receiver (sub-GHz only), console on its RX/TX pads | ESP32-C3 | LR1121 | |
 | `generic_c3-supermini_e22p` | Generic ESP32-C3 SuperMini with an Ebyte E22P-915M30S 1 W module, USB console only; not tested yet | ESP32-C3 | SX1262 | |
 | `ikoka_stick_nrf_30dbm` | Ikoka Stick with a Seeed XIAO nRF52840 and a 30 dBm Ebyte E22 module (E22-900M30S or E22-400M30S), optional OLED (not tested yet), USB console only | nRF52840 | SX1262 | |
-| `ikoka_stick_s3_30dbm` | Ikoka Stick with a Seeed XIAO ESP32-S3 (8 MB flash) and a 30 dBm Ebyte E22 module, optional OLED, USB console only; not tested yet | ESP32-S3 | SX1262 | |
+| `ikoka_stick_s3_30dbm` | Ikoka Stick with a Seeed XIAO ESP32-S3 (8 MB flash) and a 30 dBm Ebyte E22 module, optional OLED (not tested yet), USB console only | ESP32-S3 | SX1262 | |
 | `rak4631_sx1262` | RAK4631 with RAK15001 flash (required) | nRF52840 | SX1262 | |
 | `rak3401_rak13302` | RAK3401 with RAK13302 1 W LoRa module (CS moved to IO7: 0 ohm from R7 to R4) and RAK15001 flash in slot A (required) | nRF52840 | SX1262 | |
 
