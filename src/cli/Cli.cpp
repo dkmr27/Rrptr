@@ -177,8 +177,8 @@ static void cmd_stats() {
 			reply("radio off");
 		}
 		float airtime_pct = up ? s.tx_airtime_ms / 10.0f / up : 0;
-		reply("rx %lu packets (%lu frames), errors %lu, no-crc %lu, orphans %lu",
-			s.rx_packets, s.rx_frames, s.rx_errors, s.rx_no_crc, s.rx_orphans);
+		reply("rx %lu packets (%lu frames), errors %lu, no-crc %lu, orphans %lu, overflows %lu",
+			s.rx_packets, s.rx_frames, s.rx_errors, s.rx_no_crc, s.rx_orphans, (unsigned long)radio->rx_overflows());
 		reply("tx %lu packets, dropped %lu, queued %lu, channel busy %lu, airtime %lu ms (%.2f%%)",
 			s.tx_packets, s.tx_dropped, lora->queued(), s.tx_busy, s.tx_airtime_ms, airtime_pct);
 	}

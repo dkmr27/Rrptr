@@ -31,6 +31,10 @@ public:
 	// SPI bus for radio `index`, started and on the radio's pins
 	virtual SPIClass& radio_spi(uint8_t index) = 0;
 
+	// Whether that bus can be used right now by a task that interrupts the main loop:
+	// false while the main loop is in the middle of a transfer with another chip on it
+	virtual bool radio_bus_free(uint8_t index) { (void)index; return true; }
+
 	// Battery voltage in mV, 0 if the board cannot measure it
 	virtual uint16_t battery_mv() = 0;
 	// The MCU's own die temperature in degrees C, NaN if it cannot be read. A

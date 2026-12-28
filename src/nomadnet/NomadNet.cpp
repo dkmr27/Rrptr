@@ -165,8 +165,8 @@ static Bytes admin_page(const Bytes&, const Bytes&, const Bytes&, const Bytes&, 
 	}
 	if (lora) {
 		const LoRaInterface::Stats& s = lora->stats();
-		add("RX: %lu packets, %lu frames, %lu errors, %lu no CRC, %lu orphans\n", s.rx_packets, s.rx_frames, s.rx_errors,
-			s.rx_no_crc, s.rx_orphans);
+		add("RX: %lu packets, %lu frames, %lu errors, %lu no CRC, %lu orphans, %lu overflows\n", s.rx_packets, s.rx_frames, s.rx_errors,
+			s.rx_no_crc, s.rx_orphans, radio ? (unsigned long)radio->rx_overflows() : 0UL);
 		add("TX: %lu packets, %lu dropped, %lu queued, channel busy %lu\n", s.tx_packets, s.tx_dropped, lora->queued(),
 			s.tx_busy);
 	}

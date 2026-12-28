@@ -130,6 +130,7 @@ void setup() {
 		radio_error = state;
 		radio = nullptr;
 	} else {
+		if (!radio->start_rx_task()) R_ERROR("Radio 0 receive task could not start, packets sent back to back may be lost");
 		reticulum_setup();
 	}
 	cli::begin(radio, lora);
@@ -258,6 +259,8 @@ void loop() {
 	stamps::loop();
 	linktest::loop();
 	history::loop();
+
+	if (radio->rx_waiting()) return;  // more to handle
 
 	// Sleep until the radio interrupts or the idle time is up. Packets waiting
 	// to go out (e.g. held off by listen-before-talk) are retried every 2 ms, and

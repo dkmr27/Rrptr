@@ -89,11 +89,12 @@ bool LR2021Radio::accepts_bandwidth(RadioBand band, uint32_t bw_hz) const {
 }
 
 // ─── Configuration ──────────────────────────────────────────
-int16_t LR2021Radio::standby() { return _chip.standby(); }
-int16_t LR2021Radio::sleep() { return _chip.sleep(true, 0); }  // keeps the configuration
+int16_t LR2021Radio::standby() { Guard guard(*this); return _chip.standby(); }
+int16_t LR2021Radio::sleep() { Guard guard(*this); return _chip.sleep(true, 0); }  // keeps the configuration
 
 #if defined(RRPTR_TEST_NOCRC)
 int16_t LR2021Radio::test_transmit_no_crc(const uint8_t* data, size_t len) {
+	Guard guard(*this);
 	int16_t state = standby();
 	if (state == RADIOLIB_ERR_NONE) state = _chip.setCRC(0);
 	if (state == RADIOLIB_ERR_NONE) state = _chip.transmit(data, len);
@@ -186,14 +187,15 @@ void LR2021Radio::chip_continue_receive() {
 float    LR2021Radio::chip_packet_rssi() { return _chip.getRSSI(true); }
 float    LR2021Radio::chip_packet_snr() { return _chip.getSNR(); }
 // skipReceive: an instantaneous reading must not restart receive through standby
-float    LR2021Radio::current_rssi() { return _chip.getRSSI(false, true); }
-uint32_t LR2021Radio::time_on_air_us(size_t len) { return _chip.getTimeOnAir(len); }
+float    LR2021Radio::current_rssi() { Guard guard(*this); return _chip.getRSSI(false, true); }
+uint32_t LR2021Radio::time_on_air_us(size_t len) { Guard guard(*this); return _chip.getTimeOnAir(len); }
 
-int16_t LR2021Radio::reset_agc() { return RADIOLIB_ERR_UNSUPPORTED; }
+int16_t LR2021Radio::reset_agc() { Guard guard(*this); return RADIOLIB_ERR_UNSUPPORTED; }
 
 // As SX1262Radio::receiving_packet(), on the LR2021's IRQ bits. A header CRC
 // error ends the reception straight away.
 bool LR2021Radio::receiving_packet() {
+	Guard guard(*this);
 	if (_transmitting) return false;
 	uint32_t irq = _chip.getIrqFlags();
 	bool header    = (irq & RADIOLIB_LR2021_IRQ_LORA_HEADER_VALID) != 0;

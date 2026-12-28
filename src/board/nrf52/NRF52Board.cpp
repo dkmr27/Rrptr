@@ -386,6 +386,17 @@ SPIClass& NRF52Board::radio_spi(uint8_t index) {
 	return radio0_spi;
 }
 
+bool NRF52Board::radio_bus_free(uint8_t index) {
+	(void)index;
+#if defined(BOARD_RADIO_SHARES_FLASH_SPI) && BOARD_RADIO_SHARES_FLASH_SPI
+	// The flash is on the radio's bus: free while its chip select is high. Read from
+	// the output register, as an output pin's input side is switched off.
+	return nrf_gpio_pin_out_read(g_ADigitalPinMap[BOARD_FLASH_CS]) != 0;
+#else
+	return true;
+#endif
+}
+
 // The TEMP peripheral, through the SoftDevice when it is running; 0.25 degree steps
 float NRF52Board::mcu_temperature_c() {
 	return readCPUTemperature();

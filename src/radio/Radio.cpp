@@ -23,10 +23,25 @@
 #endif
 
 static volatile bool irq_flag[RADIO_COUNT];
+static TaskHandle_t volatile rx_tasks[RADIO_COUNT];
 
-static void RADIO_ISR radio0_irq() { irq_flag[0] = true; board.wake(); }
+static inline void RADIO_ISR on_irq(uint8_t index) {
+	irq_flag[index] = true;
+	board.wake();
+	TaskHandle_t task = rx_tasks[index];
+	if (!task) return;
+	BaseType_t woken = pdFALSE;
+	vTaskNotifyGiveFromISR(task, &woken);
+#if defined(RRPTR_MCU_ESP32)
+	if (woken) portYIELD_FROM_ISR();
+#else
+	portYIELD_FROM_ISR(woken);
+#endif
+}
+
+static void RADIO_ISR radio0_irq() { on_irq(0); }
 #if RADIO_COUNT > 1
-static void RADIO_ISR radio1_irq() { irq_flag[1] = true; board.wake(); }
+static void RADIO_ISR radio1_irq() { on_irq(1); }
 #endif
 
 void (*Radio::irq_handler() const)(void) {
@@ -91,6 +106,7 @@ bool Radio::config_supported(const RadioConfig& c) const {
 // ─── Configuration ──────────────────────────────────────────
 int16_t Radio::configure(const RadioConfig& c) {
 	if (!config_supported(c)) return RADIOLIB_ERR_UNSUPPORTED;
+	Guard guard(*this);
 	int16_t state = standby();
 	if (state != RADIOLIB_ERR_NONE) return state;
 	state = chip_set_modem(c);
@@ -102,6 +118,7 @@ int16_t Radio::configure(const RadioConfig& c) {
 }
 
 int16_t Radio::set_frequency(uint32_t freq_hz) {
+	Guard guard(*this);
 	int16_t state = chip_set_frequency(freq_hz);
 	if (state != RADIOLIB_ERR_NONE) return state;
 	bool band_changed = radio_band_for(freq_hz) != radio_band_for(_config.freq_hz);
@@ -112,6 +129,7 @@ int16_t Radio::set_frequency(uint32_t freq_hz) {
 }
 
 int16_t Radio::set_output_power(int8_t power_dbm) {
+	Guard guard(*this);
 	_requested_power_dbm = power_dbm;
 	return apply_output_power();
 }
@@ -131,15 +149,92 @@ int16_t Radio::apply_output_power() {
 	return state;
 }
 
+// ─── Receive task ───────────────────────────────────────────
+// Above the main loop, which runs at priority 1 on both MCUs
+static const UBaseType_t RX_TASK_PRIORITY = 2;
+static const uint32_t RX_TASK_STACK_BYTES = 4096;
+
+bool Radio::start_rx_task() {
+	TaskHandle_t task = nullptr;
+#if defined(RRPTR_MCU_ESP32)
+	// On the main loop's core, so the loop cannot put the chip to sleep under it
+	BaseType_t ok = xTaskCreatePinnedToCore(rx_task, "radio_rx", RX_TASK_STACK_BYTES, this,
+		RX_TASK_PRIORITY, &task, xPortGetCoreID());
+#else
+	BaseType_t ok = xTaskCreate(rx_task, "radio_rx", RX_TASK_STACK_BYTES / sizeof(StackType_t), this,
+		RX_TASK_PRIORITY, &task);
+#endif
+	if (ok != pdPASS) return false;
+	rx_tasks[_index] = task;
+	xTaskNotifyGive(task);  // in case something arrived before the task was known
+	return true;
+}
+
+void Radio::rx_task(void* arg) {
+	Radio& radio = *(Radio*)arg;
+	while (true) {
+		ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+		while (true) {
+			{
+				Guard guard(radio);
+				// Checked with the lock held, as waiting for it lets the main loop run
+				if (board.radio_bus_free(radio._index)) {
+					radio.service();
+					break;
+				}
+			}
+			vTaskDelay(1);
+		}
+		board.wake();
+	}
+}
+
+// Call with the lock held
+void Radio::service() {
+	if (!irq_flag[_index] || _scanning) return;  // poll() reports a scan
+	if (_transmitting) {
+		// Back to receive at once: the other side may answer straight away
+		chip_finish_transmit();
+		start_receive();
+		_tx_done = true;
+		return;
+	}
+	irq_flag[_index] = false;
+	collect();
+}
+
+void Radio::collect() {
+	uint8_t head = _rx_head;
+	RxFrame& frame = _rx_queue[head];
+	size_t len = chip_packet_length();
+	if (len > MAX_FRAME) len = MAX_FRAME;
+	int16_t state = chip_read(frame.data, len);
+	// The chip only checks the payload CRC when the received header says there
+	// is one. A header corrupted into "no CRC" therefore passes as a good
+	// packet. Every RNode-format frame is sent with CRC, so drop those.
+	if (state == RADIOLIB_ERR_NONE && !chip_rx_header_has_crc()) state = RADIO_ERR_NO_CRC;
+	frame.result = state == RADIOLIB_ERR_NONE ? (int16_t)len : state;
+	frame.rssi = chip_packet_rssi();
+	frame.snr = chip_packet_snr();
+	chip_continue_receive();
+	uint8_t next = (head + 1) % (RX_QUEUE_MAX + 1);
+	if (next == _rx_tail) { _rx_overflows++; return; }
+	_rx_head = next;
+}
+
 // ─── Receive / transmit ─────────────────────────────────────
 int16_t Radio::start_receive() {
+	Guard guard(*this);
 	irq_flag[_index] = false;
 	_transmitting = false;
+	_tx_done = false;
 	_scanning = false;
 	return chip_start_receive();
 }
 
 int16_t Radio::start_transmit(const uint8_t* data, size_t len) {
+	Guard guard(*this);
+	service();  // a frame that has just arrived would be lost
 	irq_flag[_index] = false;
 	_scanning = false;
 	int16_t state = chip_start_transmit(data, len);
@@ -149,6 +244,8 @@ int16_t Radio::start_transmit(const uint8_t* data, size_t len) {
 }
 
 int16_t Radio::start_scan() {
+	Guard guard(*this);
+	service();
 	irq_flag[_index] = false;
 	_scanning = true;
 	int16_t state = chip_start_scan();
@@ -157,35 +254,35 @@ int16_t Radio::start_scan() {
 }
 
 Radio::Event Radio::poll() {
+	Guard guard(*this);
 #if defined(RRPTR_MCU_ESP32)
 	// An edge during light sleep raises no interrupt, so also check the level
 	if (digitalRead(_pins.dio1) == HIGH) irq_flag[_index] = true;
 #endif
-	if (!irq_flag[_index]) return EVENT_NONE;
-	irq_flag[_index] = false;
-
-	if (_scanning) {
+	if (irq_flag[_index] && _scanning) {
+		irq_flag[_index] = false;
 		_scanning = false;
 		return EVENT_SCAN_DONE;
 	}
-	if (_transmitting) {
-		chip_finish_transmit();
-		start_receive();
+	service();
+	if (_tx_done) {
+		_tx_done = false;
 		return EVENT_TX_DONE;
 	}
-	return EVENT_RX_DONE;
+	return rx_waiting() ? EVENT_RX_DONE : EVENT_NONE;
 }
 
 int16_t Radio::read_packet(uint8_t* buf, size_t max_len) {
-	size_t len = chip_packet_length();
-	if (len > max_len) len = max_len;
-	int16_t state = chip_read(buf, len);
-	// The chip only checks the payload CRC when the received header says there
-	// is one. A header corrupted into "no CRC" therefore passes as a good
-	// packet. Every RNode-format frame is sent with CRC, so drop those.
-	if (state == RADIOLIB_ERR_NONE && !chip_rx_header_has_crc()) state = RADIO_ERR_NO_CRC;
-	_rssi = chip_packet_rssi();
-	_snr = chip_packet_snr();
-	chip_continue_receive();
-	return state == RADIOLIB_ERR_NONE ? (int16_t)len : state;
+	if (!rx_waiting()) return RADIOLIB_ERR_RX_TIMEOUT;
+	uint8_t tail = _rx_tail;
+	const RxFrame& frame = _rx_queue[tail];
+	int16_t result = frame.result;
+	if (result > 0) {
+		if ((size_t)result > max_len) result = max_len;
+		memcpy(buf, frame.data, result);
+	}
+	_rssi = frame.rssi;
+	_snr = frame.snr;
+	_rx_tail = (tail + 1) % (RX_QUEUE_MAX + 1);
+	return result;
 }

@@ -8,12 +8,27 @@
 // The interface follows the radio HAL in openHop_modem (dad650f), reshaped
 // from a single global into instances so two radios can run side by side.
 // Return codes are RadioLib's (RADIOLIB_ERR_NONE on success).
+//
+// The chip holds only the last 256 bytes it received, so a frame must be read out
+// before the next one arrives, and handling a packet can keep the main loop busy
+// for longer than that. A small task of higher priority therefore copies each frame
+// into a queue as it arrives, and the main loop takes them from there. Everything
+// else runs in the main loop. Both use the chip, so every public method that
+// touches it holds a lock (Guard). The task must not allocate memory:
+// microReticulum's pool is not safe to use from two tasks. RadioLib is built with
+// RADIOLIB_STATIC_ONLY for that reason.
 
 #pragma once
 
 #include <Arduino.h>
 #include <SPI.h>
 #include <RadioLib.h>
+#include <atomic>
+#if defined(RRPTR_MCU_ESP32)
+	#include <freertos/FreeRTOS.h>
+	#include <freertos/semphr.h>
+	#include <freertos/task.h>
+#endif
 
 #include "board/RadioPins.h"
 #include "radio/RadioBand.h"
@@ -32,7 +47,8 @@ public:
 		                    // start_transmit() or start_receive()
 	};
 
-	Radio(uint8_t index, const RadioPins& pins) : _index(index), _pins(pins) {}
+	Radio(uint8_t index, const RadioPins& pins)
+		: _index(index), _pins(pins), _mutex(xSemaphoreCreateRecursiveMutex()) {}
 	virtual ~Radio() {}
 
 	uint8_t index() const { return _index; }
@@ -60,24 +76,31 @@ public:
 	int8_t  applied_power_dbm() const { return _applied_power_dbm; }
 
 	// ─── Receive / transmit ─────────────────────────────────
+	// Starts the task that reads frames as they arrive; call once, after begin().
+	// Without it frames are still read, but only when the main loop calls poll().
+	bool    start_rx_task();
 	int16_t start_receive();
 	int16_t start_transmit(const uint8_t* data, size_t len);
-	bool    transmitting() const { return _transmitting; }
+	// Until poll() has reported EVENT_TX_DONE
+	bool    transmitting() const { return _transmitting || _tx_done; }
 
 	// Channel activity detection. The radio stops receiving until the caller
 	// follows EVENT_SCAN_DONE with start_transmit() or start_receive().
 	int16_t start_scan();
 	bool    scanning() const { return _scanning; }
-	bool    scan_found_activity() { return chip_scan_found_activity(); }
+	bool    scan_found_activity() { Guard guard(*this); return chip_scan_found_activity(); }
 
 	// Call from the main loop: handles the radio interrupt and reports what
 	// happened. After EVENT_TX_DONE the radio is already receiving again.
 	Event   poll();
 
-	// Reads the waiting packet into `buf` and restarts receive. Returns the
-	// packet length, or a negative error: RadioLib's (CRC, header) or
+	// Takes the oldest waiting packet into `buf`. Returns the packet length, or a negative error: RadioLib's (CRC, header) or
 	// RADIO_ERR_NO_CRC. On error the contents of `buf` must not be used.
 	int16_t read_packet(uint8_t* buf, size_t max_len);
+	bool    rx_waiting() const { return _rx_tail != _rx_head; }
+	// Frames received while the queue was full, and so dropped
+	uint32_t rx_overflows() const { return _rx_overflows; }
+	// Signal of the packet read last
 	float   packet_rssi() const { return _rssi; }
 	float   packet_snr() const { return _snr; }
 
@@ -98,6 +121,17 @@ public:
 #endif
 
 protected:
+	// Holds the chip for the current scope; may be nested
+	class Guard {
+	public:
+		explicit Guard(const Radio& radio) : _mutex(radio._mutex) { xSemaphoreTakeRecursive(_mutex, portMAX_DELAY); }
+		~Guard() { xSemaphoreGiveRecursive(_mutex); }
+		Guard(const Guard&) = delete;
+		Guard& operator=(const Guard&) = delete;
+	private:
+		SemaphoreHandle_t _mutex;
+	};
+
 	// ─── Chip hooks ─────────────────────────────────────────
 	virtual bool    accepts_bandwidth(RadioBand band, uint32_t bw_hz) const = 0;
 	virtual int16_t chip_set_frequency(uint32_t freq_hz) = 0;
@@ -131,10 +165,31 @@ protected:
 	RadioConfig       _config = {};
 	int8_t            _requested_power_dbm = 0;
 	int8_t            _applied_power_dbm = 0;
-	bool              _transmitting = false;
-	bool              _scanning = false;
+	volatile bool     _transmitting = false;
+	volatile bool     _tx_done = false;       // finished, not yet reported by poll()
+	volatile bool     _scanning = false;
 	float             _rssi = 0;
 	float             _snr = 0;
+
+private:
+	// Frames read from the chip and not yet taken by the main loop
+	static const uint8_t RX_QUEUE_MAX = 8;
+	static const size_t  MAX_FRAME = 255;
+	struct RxFrame {
+		int16_t result;             // length, or a negative error
+		float   rssi, snr;
+		uint8_t data[MAX_FRAME];
+	};
+
+	static void rx_task(void* radio);
+	void service();                 // handles a pending interrupt, except a scan's
+	void collect();                 // reads the frame waiting in the chip
+
+	SemaphoreHandle_t _mutex;
+	RxFrame           _rx_queue[RX_QUEUE_MAX + 1];  // one place always stays free
+	std::atomic<uint8_t>  _rx_head{0};              // next place to fill
+	std::atomic<uint8_t>  _rx_tail{0};              // next frame to take
+	std::atomic<uint32_t> _rx_overflows{0};
 };
 
 // Creates the driver for radio `index` on `spi`; nullptr if its chip is not

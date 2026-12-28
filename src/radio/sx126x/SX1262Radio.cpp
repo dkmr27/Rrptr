@@ -63,11 +63,12 @@ bool SX1262Radio::accepts_bandwidth(RadioBand band, uint32_t bw_hz) const {
 }
 
 // ─── Configuration ──────────────────────────────────────────
-int16_t SX1262Radio::standby() { return _chip.standby(); }
-int16_t SX1262Radio::sleep() { return _chip.sleep(true); }  // warm sleep
+int16_t SX1262Radio::standby() { Guard guard(*this); return _chip.standby(); }
+int16_t SX1262Radio::sleep() { Guard guard(*this); return _chip.sleep(true); }  // warm sleep
 
 #if defined(RRPTR_TEST_NOCRC)
 int16_t SX1262Radio::test_transmit_no_crc(const uint8_t* data, size_t len) {
+	Guard guard(*this);
 	int16_t state = standby();
 	if (state == RADIOLIB_ERR_NONE) state = _chip.setCRC(0);
 	if (state == RADIOLIB_ERR_NONE) state = _chip.transmit(data, len);
@@ -152,10 +153,11 @@ void SX1262Radio::chip_continue_receive() {
 
 float   SX1262Radio::chip_packet_rssi() { return _chip.getRSSI(true); }
 float   SX1262Radio::chip_packet_snr() { return _chip.getSNR(); }
-float   SX1262Radio::current_rssi() { return _chip.getRSSI(false); }
-uint32_t SX1262Radio::time_on_air_us(size_t len) { return _chip.getTimeOnAir(len); }
+float   SX1262Radio::current_rssi() { Guard guard(*this); return _chip.getRSSI(false); }
+uint32_t SX1262Radio::time_on_air_us(size_t len) { Guard guard(*this); return _chip.getTimeOnAir(len); }
 
 int16_t SX1262Radio::reset_agc() {
+	Guard guard(*this);
 	int16_t state = standby();
 	if (state == RADIOLIB_ERR_NONE) state = _chip.resetAGC();
 	start_receive();
@@ -169,6 +171,7 @@ int16_t SX1262Radio::reset_agc() {
 // into a header within about one symbol-time of airtime, a header into a frame
 // within the airtime of the longest frame, both padded by half.
 bool SX1262Radio::receiving_packet() {
+	Guard guard(*this);
 	if (_transmitting) return false;
 	uint32_t irq = _chip.getIrqFlags();
 	bool header   = (irq & RADIOLIB_SX126X_IRQ_HEADER_VALID) != 0;
