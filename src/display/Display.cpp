@@ -15,6 +15,11 @@
 #include "radio/Radio.h"
 #include "settings/Settings.h"
 
+// Quarter turns; 2 is upside down
+#ifndef BOARD_OLED_ROTATION
+	#define BOARD_OLED_ROTATION 0
+#endif
+
 namespace display {
 
 static const uint32_t CHECK_INTERVAL_MS = 1000;
@@ -29,6 +34,25 @@ static LoRaInterface* lora = nullptr;
 static char shown[128] = "";
 static bool screen_on = true;
 static uint32_t screen_on_at = 0;
+
+#if defined(RRPTR_MCU_NRF52)
+// The nRF52 Wire library waits forever on a bus that is held low, as by a panel
+// that a reset cut off while it was answering, and the watchdog is not running yet
+// at boot. Clocks such a panel free; false if the bus stays low.
+static bool free_bus() {
+	pinMode(BOARD_OLED_SDA, INPUT_PULLUP);
+	pinMode(BOARD_OLED_SCL, INPUT_PULLUP);
+	delay(1);
+	for (int i = 0; i < 9 && digitalRead(BOARD_OLED_SDA) == LOW; i++) {
+		pinMode(BOARD_OLED_SCL, OUTPUT);
+		digitalWrite(BOARD_OLED_SCL, LOW);
+		delayMicroseconds(10);
+		pinMode(BOARD_OLED_SCL, INPUT_PULLUP);
+		delayMicroseconds(10);
+	}
+	return digitalRead(BOARD_OLED_SDA) == HIGH && digitalRead(BOARD_OLED_SCL) == HIGH;
+}
+#endif
 
 // Resets the panel (if the board can) and checks that it answers. Returns the
 // Wire error of the last attempt, 0 if it answered. The T3S3's panel often does
@@ -54,16 +78,29 @@ static uint8_t probe() {
 void begin(Radio* r, LoRaInterface* l) {
 	radio = r;
 	lora = l;
+#if defined(RRPTR_MCU_NRF52)
+	if (!free_bus()) {
+		R_WARNING("Display: the I2C bus is held low, no display");
+		return;
+	}
+	Wire.setPins(BOARD_OLED_SDA, BOARD_OLED_SCL);
+	Wire.begin();
+#else
 	Wire.begin(BOARD_OLED_SDA, BOARD_OLED_SCL);
+#endif
 	uint8_t error = probe();
 	if (error != 0) {
 		R_WARNING("Display: no OLED found at 0x%02x (error %u)", BOARD_OLED_ADDRESS, error);
+#if defined(RRPTR_MCU_NRF52)
+		Wire.end();  // nothing to talk to
+#endif
 		return;
 	}
 	if (!oled.begin(SSD1306_SWITCHCAPVCC, BOARD_OLED_ADDRESS, false, false)) {
 		R_WARNING("Display: could not start the OLED");
 		return;
 	}
+	oled.setRotation(BOARD_OLED_ROTATION);
 	oled.setTextColor(SSD1306_WHITE);
 	oled.setTextSize(1);
 	present = true;
