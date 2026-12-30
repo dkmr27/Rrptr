@@ -27,7 +27,7 @@
 #define BOARD_OLED_SDA        43        // P1.11 / D6
 #define BOARD_OLED_SCL        44        // P1.12 / D7
 #define BOARD_OLED_RESET      -1
-#define BOARD_OLED_ROTATION   2         // mounted upside down
+#define BOARD_OLED_ROTATION   2         // 0 upright, 2 upside down (as the stick mounts it), 1 or 3 sideways
 
 // No switched rail
 #define BOARD_RAIL_EN         -1
