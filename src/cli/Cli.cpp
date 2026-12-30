@@ -29,6 +29,7 @@
 #include "discovery/Discovery.h"
 #include "neighbours/Neighbours.h"
 #include "neighbours/Symmetry.h"
+#include "update/RemoteUpdate.h"
 #include "linktest/LinkTest.h"
 #include "history/History.h"
 #include "nomadnet/NomadNet.h"
@@ -478,6 +479,15 @@ static void cmd_set(char* what, char* arg) {
 		return;
 	}
 
+#if RRPTR_REMOTE_UPDATE
+	if (!strcmp(what, "remoteupdate")) {
+		bool on;
+		if (!parse_on_off(arg, on)) { reply("Error: set remoteupdate on|off"); return; }
+		if (Provisioner::instance().field(update_ns::Id, update_ns::Enabled, Value(on)) && commit(update_ns::Id)) reply("OK");
+		return;
+	}
+#endif
+
 	if (!strcmp(what, "symmetry")) {
 		int mode = (arg && !strcmp(arg, "watch")) ? SYMMETRY_WATCH : (arg && !strcmp(arg, "off")) ? SYMMETRY_OFF : -1;
 		if (mode < 0) { reply("Error: set symmetry off|watch"); return; }
@@ -529,6 +539,9 @@ static void cmd_get(char* what) {
 		reply("%s%s", discovery_enabled ? "on" : "off", discovery::busy() ? ", finding a stamp" : "");
 		return;
 	}
+#if RRPTR_REMOTE_UPDATE
+	if (!strcmp(what, "remoteupdate")) { reply("%s", update_enabled ? "on" : "off"); return; }
+#endif
 	if (!strcmp(what, "symmetry"))  { reply("%s", symmetry_mode == SYMMETRY_WATCH ? "watch" : "off"); return; }
 	if (!strcmp(what, "linktest"))  { reply("%s", linktest_enabled ? "on" : "off"); return; }
 	if (!strcmp(what, "location")) {
@@ -790,6 +803,10 @@ static void cmd_help() {
 	reply("set|get discovery on|off    interface discovery announces");
 	reply("set|get location <lat>,<lon>,<height m> | off  location in discovery announces");
 	reply("set|get linktest on|off     answer radio link test pings");
+#if RRPTR_REMOTE_UPDATE
+	reply("update [cancel]             firmware image received over the radio, or delete it");
+	reply("set|get remoteupdate on|off receive firmware images, experimental; does not install them");
+#endif
 	reply("set|get symmetry off|watch  check whether silent relays hear us, experimental");
 #if RRPTR_NOMADNET
 	reply("set|get nomadnet on|off     NomadNet pages (after a reboot)");
@@ -840,6 +857,13 @@ static void run(char* text) {
 	else if (!strcmp(cmd, "neighbours")) cmd_neighbours();
 	else if (!strcmp(cmd, "ping")) cmd_ping(arg1);
 	else if (!strcmp(cmd, "history")) history::print(reply);
+#if RRPTR_REMOTE_UPDATE
+	else if (!strcmp(cmd, "update")) {
+		if (!arg1) update::print(reply);
+		else if (!strcmp(arg1, "cancel")) { update::cancel(); reply("OK"); }
+		else reply("Error: update [cancel]");
+	}
+#endif
 	else if (!strcmp(cmd, "an") || !strcmp(cmd, "announce")) cmd_announce(arg1);
 	else if (!strcmp(cmd, "set")) cmd_set(arg1, arg2);
 	else if (!strcmp(cmd, "get")) cmd_get(arg1);

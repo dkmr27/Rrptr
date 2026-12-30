@@ -89,6 +89,12 @@ namespace settings {
 		// next-id: 2
 	}
 
+	namespace update_ns {
+		constexpr uint16_t Id = 214;
+		constexpr uint16_t Enabled = 1;
+		// next-id: 2
+	}
+
 	enum LedMode : uint8_t { LED_OFF = 0, LED_TX = 1 };
 	enum SymmetryMode : uint8_t { SYMMETRY_OFF = 0, SYMMETRY_WATCH = 1 };
 	enum ChannelAccessMode : uint8_t { CHANNEL_LBT = 0, CHANNEL_CAD = 1 };
@@ -112,6 +118,8 @@ namespace settings {
 	extern uint8_t symmetry_mode;
 	// Radio link test responder (linktest/LinkTest.h)
 	extern bool linktest_enabled;
+	// Receiving firmware images over the radio (update/RemoteUpdate.h)
+	extern bool update_enabled;
 
 	// Name to show: the setting, or "Rrptr-" plus the last 4 hex digits of the
 	// transport identity

@@ -9,6 +9,7 @@
 #include "board/RadioPins.h"
 #include "nomadnet/NomadNet.h"
 #include "discovery/Discovery.h"
+#include "update/RemoteUpdate.h"
 
 using namespace RNS::Provisioning;
 
@@ -28,6 +29,7 @@ bool discovery_enabled = false;
 bool location_enabled = false;
 double latitude = 0, longitude = 0, height = 0;
 bool linktest_enabled = false;
+bool update_enabled = false;
 uint8_t symmetry_mode = SYMMETRY_OFF;
 
 static Radio* radio0_instance = nullptr;
@@ -190,6 +192,14 @@ void register_namespaces() {
 		.metric_bytes("Destination", discovery_ns::Destination,
 			[]() { return discovery::destination() ? discovery::destination().hash() : RNS::Bytes{}; })
 		.end();
+
+#if RRPTR_REMOTE_UPDATE
+	p.register_namespace("Rrptr Remote Update", update_ns::Id)
+		.field_bool("Receive Images", update_ns::Enabled, FF_LIVE_APPLY, false,
+			[](const Value& v) { update_enabled = v.as_bool(); return true; },
+			[]() { return update_enabled; })
+		.end();
+#endif
 
 	p.register_namespace("Rrptr Radio Link Test", linktest_ns::Id)
 		.field_bool("Responder", linktest_ns::Enabled, FF_LIVE_APPLY, false,

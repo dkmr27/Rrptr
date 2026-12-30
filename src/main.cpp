@@ -24,6 +24,7 @@
 #include "stamps/DestinationStamp.h"
 #include "neighbours/Neighbours.h"
 #include "neighbours/Symmetry.h"
+#include "update/RemoteUpdate.h"
 #include "linktest/LinkTest.h"
 #include "history/History.h"
 #include "nomadnet/NomadNet.h"
@@ -81,6 +82,7 @@ static void reticulum_setup() {
 		symmetry::begin(lora_interface);
 		linktest::begin(lora_interface);
 		history::begin(radio, lora);
+		update::begin(lora_interface);
 		nomadnet::begin(radio, lora);
 		discovery::begin(lora);
 		R_INFO("Started, pool free %lu of %lu bytes, heap free %lu bytes", (unsigned long)status::pool_free(),
@@ -262,6 +264,7 @@ void loop() {
 	linktest::loop();
 	symmetry::loop();
 	history::loop();
+	update::loop();
 
 	if (radio->rx_waiting()) return;  // more to handle
 
@@ -269,6 +272,6 @@ void loop() {
 	// to go out (e.g. held off by listen-before-talk) are retried every 2 ms, and
 	// finding a stamp (Rrptr's discovery stamp, or microReticulum's RNS 1.6
 	// stamps) carries on just as quickly.
-	board.idle((lora && lora->queued()) || discovery::busy() || stamps::busy() || linktest::busy()
+	board.idle((lora && lora->queued()) || discovery::busy() || stamps::busy() || linktest::busy() || update::busy()
 		|| RNS::Transport::stamp_jobs_pending() ? 2 : cli::loop_idle_ms);
 }

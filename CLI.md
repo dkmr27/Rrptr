@@ -63,6 +63,18 @@ Up to 32 identities can be allowed. Changes take effect after a reboot.
 
 An allowed identity can then use `rnstatus -R <transport id> -i <identity file>` and the web console. Get the transport id with `get id`.
 
+### Remote update
+
+**Experimental, and only the first part: an image is received, stored and checked, but not installed.** nRF52 boards only, as they have the external flash for it.
+
+| Command | What it does |
+|---|---|
+| `set remoteupdate on` | Let the identities on the `prov` list send images |
+| `update` | The image held: how much of it is saved, and whether it is verified |
+| `update cancel` | Delete the image |
+
+`tools/rrptrupdate.py` sends the image from a computer running rnsd, which must be in direct radio range of the node. By default it sends one packet every 10 seconds, so an image takes about 6 to 8 hours. It can be stopped and started again, and the node keeps what it has saved across a restart. The image is not encrypted on the air, but only a sender on the `prov` list can start one or add to it.
+
 ## Settings
 
 Each setting has a `set` command, and `get` with the same name shows the current value.
@@ -81,6 +93,7 @@ Each setting has a `set` command, and `get` with the same name shows the current
 | `nomadnet` | `on`, `off` | `on` | NomadNet pages: status, heard neighbours and controls. Takes effect after a reboot. |
 | `discovery` | `on`, `off` | `off` | Interface discovery announces, as Python RNS sends them |
 | `symmetry` | `off`, `watch` | `off` | Check whether relays that stay quiet can hear this node ([neighbour letters](#neighbour-letters)). Experimental. |
+| `remoteupdate` | `on`, `off` | `off` | Receive firmware images over the radio ([below](#remote-update)). nRF52 boards only. Experimental. |
 | `linktest` | `on`, `off` | `off` | Answer radio link test pings, at most one every 15 s |
 | `location` | `<lat>,<lon>,<height m>` or `off` | `off` | Location included in discovery announces |
 
