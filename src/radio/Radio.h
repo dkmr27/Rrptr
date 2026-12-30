@@ -111,6 +111,9 @@ public:
 	virtual bool     receiving_packet() = 0;
 	// Warm-sleep AGC recalibration; the radio is put back in receive
 	virtual int16_t  reset_agc() = 0;
+	// The register RadioConfig::agc_fix changes, read from the chip; negative on
+	// error or on a chip without it
+	virtual int16_t  agc_fix_register() { return RADIOLIB_ERR_UNSUPPORTED; }
 	virtual int16_t  standby() = 0;
 	// Lowest-power state that keeps the configuration; standby() wakes it
 	virtual int16_t  sleep() = 0;

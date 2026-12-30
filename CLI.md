@@ -65,6 +65,7 @@ Each setting has a `set` command, and `get` with the same name shows the current
 | `rxgain` | `on`, `off` | `on` on most boards | RX boosted gain: about 3 dB better sensitivity for about 0.5 mA more current |
 | `lna` | `on`, `off` | `on` | Boards with a bypassable front-end LNA only, such as the Heltec V4: `off` bypasses it |
 | `agcreset` | `<minutes>`, `0` or `off` | `off` | Reset the radio's automatic gain control at this interval |
+| `agcfix` | `on`, `off` | `off` | SX1262 boards only, experimental: stops a strong signal near the channel from leaving the receiver stuck and deaf, by changing register 0x8A3 ([details](https://github.com/meshcore-dev/MeshCore/issues/4172)). Takes effect after a reboot. `get agcfix` also shows the register: `0x20` is the chip's default, `0x00` is with the fix. |
 | `led` | `tx`, `off` | `tx` | Light the LED while sending |
 | `nomadnet` | `on`, `off` | `on` | NomadNet pages: status, heard neighbours and controls. Takes effect after a reboot. |
 | `discovery` | `on`, `off` | `off` | Interface discovery announces, as Python RNS sends them |

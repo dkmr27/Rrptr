@@ -18,7 +18,7 @@ std::string name;
 uint8_t led_mode = LED_TX;
 RadioConfig radio0 = {
 	RRPTR_DEFAULT_FREQ_HZ, RRPTR_DEFAULT_BW_HZ, RRPTR_DEFAULT_SF, RRPTR_DEFAULT_CR,
-	RRPTR_DEFAULT_TX_DBM, 0x12, RADIO0_RX_BOOSTED_GAIN, true,
+	RRPTR_DEFAULT_TX_DBM, 0x12, RADIO0_RX_BOOSTED_GAIN, true, false,
 };
 uint16_t agc_reset_minutes = 0;
 uint8_t channel_access = CHANNEL_LBT;
@@ -131,6 +131,11 @@ void register_namespaces() {
 		.field_bool("RX Boosted Gain", radio::RxBoostedGain, FF_LIVE_APPLY, RADIO0_RX_BOOSTED_GAIN,
 			[](const Value& v) { radio0.rx_boosted_gain = v.as_bool(); radio_changed = true; return true; },
 			[]() { return radio0.rx_boosted_gain; })
+#if RADIO0_CHIP == RADIO_CHIP_SX1262
+		.field_bool("AGC Lockup Fix", radio::AgcFix, FF_REBOOT_REQUIRED, false,
+			[](const Value& v) { radio0.agc_fix = v.as_bool(); return true; },
+			[]() { return radio0.agc_fix; })
+#endif
 #if RADIO0_TXEN_LNA_BYPASS
 		.field_bool("FEM LNA", radio::FemLna, FF_LIVE_APPLY, true,
 			[](const Value& v) { radio0.fem_lna = v.as_bool(); radio_changed = true; return true; },

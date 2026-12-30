@@ -14,6 +14,7 @@ public:
 	uint32_t time_on_air_us(size_t len) override;
 	bool     receiving_packet() override;
 	int16_t  reset_agc() override;
+	int16_t  agc_fix_register() override;
 	int16_t  standby() override;
 	int16_t  sleep() override;
 #if defined(RRPTR_TEST_NOCRC)
@@ -38,7 +39,17 @@ protected:
 	float   chip_packet_snr() override;
 
 private:
-	SX1262   _chip;
+	// RadioLib keeps register access to subclasses
+	class Chip : public SX1262 {
+	public:
+		using SX1262::SX1262;
+		using SX1262::readRegister;
+		using SX1262::writeRegister;
+	};
+	int16_t  apply_agc_fix();
+
+	Chip     _chip;
+	bool     _agc_fix = false;
 	uint32_t _rx_activity_at = 0;
 	bool     _rx_header_seen = false;
 };

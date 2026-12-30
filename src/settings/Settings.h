@@ -57,7 +57,8 @@ namespace settings {
 		constexpr uint16_t RxBoostedGain = 8;
 		constexpr uint16_t ChannelAccess = 9;
 		constexpr uint16_t FemLna = 10;            // only on boards that can bypass it
-		// next-id: 11
+		constexpr uint16_t AgcFix = 11;            // only on boards with an SX1262
+		// next-id: 12
 	}
 	namespace power {
 		constexpr uint16_t Id = 210;

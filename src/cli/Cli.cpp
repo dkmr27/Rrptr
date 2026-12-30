@@ -409,6 +409,15 @@ static void cmd_set(char* what, char* arg) {
 		return;
 	}
 
+#if RADIO0_CHIP == RADIO_CHIP_SX1262
+	if (!strcmp(what, "agcfix")) {
+		bool on;
+		if (!parse_on_off(arg, on)) { reply("Error: set agcfix on|off"); return; }
+		if (Provisioner::instance().field(radio::Id0, radio::AgcFix, Value(on)) && commit(radio::Id0)) reply("OK, reboot to apply");
+		return;
+	}
+#endif
+
 #if RADIO0_TXEN_LNA_BYPASS
 	if (!strcmp(what, "lna")) {
 		bool on;
@@ -496,6 +505,15 @@ static void cmd_get(char* what) {
 	if (!strcmp(what, "led"))      { reply("%s", led_mode == LED_TX ? "tx" : "off"); return; }
 	if (!strcmp(what, "cad"))      { reply("%s", channel_access == CHANNEL_CAD ? "on" : "off"); return; }
 	if (!strcmp(what, "rxgain"))   { reply("%s", radio0.rx_boosted_gain ? "on" : "off"); return; }
+#if RADIO0_CHIP == RADIO_CHIP_SX1262
+	if (!strcmp(what, "agcfix"))   {
+		// The chip's own value too, as the setting only takes effect at boot
+		int16_t reg = radio ? radio->agc_fix_register() : -1;
+		if (reg < 0) reply("%s", radio0.agc_fix ? "on" : "off");
+		else reply("%s, register 0x8A3 is 0x%02x", radio0.agc_fix ? "on" : "off", reg);
+		return;
+	}
+#endif
 #if RADIO0_TXEN_LNA_BYPASS
 	if (!strcmp(what, "lna"))      { reply("%s", radio0.fem_lna ? "on" : "off"); return; }
 #endif
@@ -754,6 +772,9 @@ static void cmd_help() {
 	reply("set|get led off|tx          LED on transmit");
 	reply("set|get cad on|off          scan the channel before transmit (off: listen only)");
 	reply("set|get rxgain on|off       RX boosted gain (better sensitivity, more current)");
+#if RADIO0_CHIP == RADIO_CHIP_SX1262
+	reply("set|get agcfix on|off       SX1262 AGC lockup fix, experimental (after a reboot)");
+#endif
 #if RADIO0_TXEN_LNA_BYPASS
 	reply("set|get lna on|off          front-end module's receive LNA (off: bypassed)");
 #endif

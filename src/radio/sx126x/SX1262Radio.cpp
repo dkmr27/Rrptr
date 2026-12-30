@@ -39,7 +39,34 @@ int16_t SX1262Radio::begin(const RadioConfig& c) {
 	}
 	_chip.setDio1Action(irq_handler());
 
-	return configure(c);
+	state = configure(c);
+	if (state != RADIOLIB_ERR_NONE) return state;
+	_agc_fix = c.agc_fix;
+	return apply_agc_fix();
+}
+
+// A strong signal near the channel can leave the receiver stuck at low gain and
+// deaf. ST's driver for the STM32WL, which has the same radio, avoids it by
+// clearing all but bit 0 of this undocumented register (AGC step threshold,
+// 0x20 after a reset). Tested on the SX1262 by MeshCore and its contributors:
+// https://github.com/meshcore-dev/MeshCore/issues/4172
+// It lasts through standby, receive and transmit, but not through any sleep.
+static const uint16_t REG_AGC_CONFIG = 0x08A3;
+
+int16_t SX1262Radio::apply_agc_fix() {
+	if (!_agc_fix) return RADIOLIB_ERR_NONE;
+	uint8_t value = 0;
+	int16_t state = _chip.readRegister(REG_AGC_CONFIG, &value, 1);
+	if (state != RADIOLIB_ERR_NONE) return state;
+	value &= 0x01;
+	return _chip.writeRegister(REG_AGC_CONFIG, &value, 1);
+}
+
+int16_t SX1262Radio::agc_fix_register() {
+	Guard guard(*this);
+	uint8_t value = 0;
+	int16_t state = _chip.readRegister(REG_AGC_CONFIG, &value, 1);
+	return state == RADIOLIB_ERR_NONE ? value : state;
 }
 
 uint8_t SX1262Radio::bands(const RadioBandInfo*& table) const {
@@ -160,6 +187,7 @@ int16_t SX1262Radio::reset_agc() {
 	Guard guard(*this);
 	int16_t state = standby();
 	if (state == RADIOLIB_ERR_NONE) state = _chip.resetAGC();
+	if (state == RADIOLIB_ERR_NONE) state = apply_agc_fix();  // the reset sleeps, which clears it
 	start_receive();
 	return state;
 }

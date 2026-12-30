@@ -57,6 +57,7 @@ struct RadioConfig {
 	uint8_t  sync_word;
 	bool     rx_boosted_gain;   // better sensitivity, more receive current
 	bool     fem_lna;           // front-end module's receive LNA, on boards that can bypass it
+	bool     agc_fix;           // SX1262 only, read by begin(): see SX1262Radio::apply_agc_fix()
 };
 
 // Preamble length in symbols, the same as RNode firmware uses for these modem
