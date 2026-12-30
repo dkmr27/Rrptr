@@ -48,10 +48,13 @@ CLOCK_ONLY = 0xffffffff                            # "records since" that matche
 
 
 class Node:
-    """One node's management destination, and the link to it while there is one."""
+    """One node's management destination, and the link to it while there is one.
+    tools/rrptrpage.py uses this for the NomadNet destination."""
+
+    APP = ("rnstransport", "remote", "management")
 
     def __init__(self, transport_id, identity, timeout):
-        self.dest_hash = RNS.Destination.hash_from_name_and_identity("rnstransport.remote.management", transport_id)
+        self.dest_hash = RNS.Destination.hash_from_name_and_identity(".".join(self.APP), transport_id)
         self.identity = identity
         self.deadline = time.time() + timeout
         self.started = time.time()
@@ -100,7 +103,7 @@ class Node:
         remote = RNS.Identity.recall(self.dest_hash)
         if remote is None:
             raise RuntimeError("identity not known")
-        destination = RNS.Destination(remote, RNS.Destination.OUT, RNS.Destination.SINGLE, "rnstransport", "remote", "management")
+        destination = RNS.Destination(remote, RNS.Destination.OUT, RNS.Destination.SINGLE, *self.APP)
         self.say(f"opening a link, {hops} hop(s)")
         link = self.link = RNS.Link(destination, established_callback=lambda l: self.wake.set(), closed_callback=lambda l: self.wake.set())
         self.pause(OPEN_BASE_S + OPEN_PER_HOP_S * hops, lambda: link.status in (RNS.Link.ACTIVE, RNS.Link.CLOSED))
@@ -141,7 +144,7 @@ class Node:
             self.pause(1, lambda: self.answer(receipts))
         return self.answer(receipts)
 
-    def ask(self, since, identified=False):
+    def ask(self, data, identified=False, path=REQUEST_PATH):
         """Asks on the open link. Returns (response, local time it arrived), or
         None if the link gave no answer and a new one should be tried."""
         receipts = []
@@ -164,7 +167,7 @@ class Node:
                 self.say(f"request {attempt + 1} of {ROUNDS_PER_LINK} on this link")
                 # RNS drops the answer to a request it has given up on, so let
                 # each one stand for as long as this link is used
-                receipt = self.link.request(REQUEST_PATH, data=since, timeout=max(1, self.left()),
+                receipt = self.link.request(path, data=data, timeout=max(1, self.left()),
                                             response_callback=lambda r: self.wake.set(), progress_callback=lambda r: self.wake.set())
                 if receipt:
                     receipts.append(receipt)
