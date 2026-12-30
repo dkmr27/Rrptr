@@ -20,6 +20,7 @@
 #include "log/Log.h"
 #include "lora/LoRaInterface.h"
 #include "neighbours/Neighbours.h"
+#include "neighbours/Symmetry.h"
 #include "radio/Radio.h"
 #include "reboot/Reboot.h"
 #include "settings/Settings.h"
@@ -183,11 +184,12 @@ static Bytes neighbours_page(const Bytes&, const Bytes&, const Bytes&, const Byt
 	if (!is_admin(identity)) return denied_page(identity);
 	start_page("Heard neighbours");
 	if (neighbours::count() == 0) add("None heard since boot.\n");
+	else add("D direct only, U relay, S it hears us, O it does not\n\n");
 	for (size_t i = 0; i < neighbours::count(); i++) {
 		const neighbours::Entry& e = neighbours::get(i);
 		char age[8];
 		neighbours::format_age(e.heard_ms, age, sizeof(age));
-		add("%s", Bytes(e.id, neighbours::ID_LEN).toHex().c_str());
+		add("%c %s", symmetry::letter(e), Bytes(e.id, neighbours::ID_LEN).toHex().c_str());
 		add(" %.1f dBm %.1f dB %s ago %s\n", e.rssi, e.snr, age, e.name);
 	}
 	add("\n`[Admin statistics`:/page/admin.mu]\n");

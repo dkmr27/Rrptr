@@ -23,6 +23,7 @@
 #include "discovery/Discovery.h"
 #include "stamps/DestinationStamp.h"
 #include "neighbours/Neighbours.h"
+#include "neighbours/Symmetry.h"
 #include "linktest/LinkTest.h"
 #include "history/History.h"
 #include "nomadnet/NomadNet.h"
@@ -77,6 +78,7 @@ static void reticulum_setup() {
 		reticulum.start();
 		apply_radio();
 		neighbours::begin(lora_interface);
+		symmetry::begin(lora_interface);
 		linktest::begin(lora_interface);
 		history::begin(radio, lora);
 		nomadnet::begin(radio, lora);
@@ -258,6 +260,7 @@ void loop() {
 	discovery::loop();
 	stamps::loop();
 	linktest::loop();
+	symmetry::loop();
 	history::loop();
 
 	if (radio->rx_waiting()) return;  // more to handle

@@ -17,9 +17,20 @@ The same settings can also be changed over RNS, from the web console that comes 
 | `mem` | Free memory and microReticulum's table sizes: now, at the lowest point since boot, and at the last crash |
 | `crash` | The last recorded crash or watchdog reset |
 | `crash clear` | Forget the recorded crash |
-| `neighbours` | Nodes heard directly since boot, newest first: hash, RSSI, SNR, how long ago, and the name from the announce |
+| `neighbours` | Nodes heard directly since boot, newest first: a letter ([below](#neighbour-letters)), hash, RSSI, SNR, how long ago, and the name from the announce. A relay that announces nothing itself has no name. |
 | `history` | The hourly samples held for collection, newest first: battery, MCU temperature, noise floor lowest and average, packets received and sent, airtime, lowest free memory, and whether the node started or had its radio off. 72 hours are kept; `tools/rrptrhistory.py` fetches them over remote management. |
 | `get id` | The transport identity hash, and the hashes of the destinations the node announces (management, probe, discovery, NomadNet) |
+
+### Neighbour letters
+
+| Letter | Meaning |
+|---|---|
+| `D` | Direct only: heard only announcing for itself, so probably a client |
+| `U` | Unknown: a relay, but nothing shows yet that it hears this node |
+| `S` | Symmetric: it repeated one of this node's announces, or answered a check, in the last 24 hours |
+| `O` | One-way: this node hears it, but it does not seem to hear this node |
+
+They start again after a reboot, and don't change how packets are routed. A relay can stay quiet because others repeated the announce first, so silence alone proves nothing. With `set symmetry watch`, a relay that has not repeated this node's last 6 announces is also checked, by asking it for a path. After 3 unanswered checks, at least 10 minutes apart, it becomes `O`, and is checked again every 6 hours. With `symmetry off`, no checks are sent and nothing becomes `O`. **Experimental.**
 
 ## Announces
 
@@ -69,6 +80,7 @@ Each setting has a `set` command, and `get` with the same name shows the current
 | `led` | `tx`, `off` | `tx` | Light the LED while sending |
 | `nomadnet` | `on`, `off` | `on` | NomadNet pages: status, heard neighbours and controls. Takes effect after a reboot. |
 | `discovery` | `on`, `off` | `off` | Interface discovery announces, as Python RNS sends them |
+| `symmetry` | `off`, `watch` | `off` | Check whether relays that stay quiet can hear this node ([neighbour letters](#neighbour-letters)). Experimental. |
 | `linktest` | `on`, `off` | `off` | Answer radio link test pings, at most one every 15 s |
 | `location` | `<lat>,<lon>,<height m>` or `off` | `off` | Location included in discovery announces |
 

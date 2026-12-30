@@ -28,6 +28,7 @@ bool discovery_enabled = false;
 bool location_enabled = false;
 double latitude = 0, longitude = 0, height = 0;
 bool linktest_enabled = false;
+uint8_t symmetry_mode = SYMMETRY_OFF;
 
 static Radio* radio0_instance = nullptr;
 static bool radio_changed = false;
@@ -107,6 +108,10 @@ void register_namespaces() {
 			{ LED_OFF, LED_TX }, { "off", "tx" },
 			[](const Value& v) { led_mode = v.as_int(); board.set_tx_led(led_mode == LED_TX); return true; },
 			[]() { return (fenum_t)led_mode; })
+		.field_enum("Neighbour Symmetry", node::Symmetry, FF_LIVE_APPLY, SYMMETRY_OFF,
+			{ SYMMETRY_OFF, SYMMETRY_WATCH }, { "off", "watch" },
+			[](const Value& v) { symmetry_mode = v.as_int(); return true; },
+			[]() { return (fenum_t)symmetry_mode; })
 		.end();
 
 	p.register_namespace("Rrptr Radio 0", radio::Id0)

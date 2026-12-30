@@ -28,6 +28,7 @@
 #include "console/Console.h"
 #include "discovery/Discovery.h"
 #include "neighbours/Neighbours.h"
+#include "neighbours/Symmetry.h"
 #include "linktest/LinkTest.h"
 #include "history/History.h"
 #include "nomadnet/NomadNet.h"
@@ -258,7 +259,7 @@ static void cmd_neighbours() {
 		const neighbours::Entry& e = neighbours::get(i);
 		char age[8];
 		neighbours::format_age(e.heard_ms, age, sizeof(age));
-		reply("%s %.1f dBm %.1f dB %s ago %s", RNS::Bytes(e.id, neighbours::ID_LEN).toHex().c_str(),
+		reply("%c %s %.1f dBm %.1f dB %s ago %s", symmetry::letter(e), RNS::Bytes(e.id, neighbours::ID_LEN).toHex().c_str(),
 			e.rssi, e.snr, age, e.name);
 	}
 }
@@ -477,6 +478,13 @@ static void cmd_set(char* what, char* arg) {
 		return;
 	}
 
+	if (!strcmp(what, "symmetry")) {
+		int mode = (arg && !strcmp(arg, "watch")) ? SYMMETRY_WATCH : (arg && !strcmp(arg, "off")) ? SYMMETRY_OFF : -1;
+		if (mode < 0) { reply("Error: set symmetry off|watch"); return; }
+		if (Provisioner::instance().field(node::Id, node::Symmetry, Value::make_enum(mode)) && commit(node::Id)) reply("OK");
+		return;
+	}
+
 	if (!strcmp(what, "cad")) {
 		int mode = (arg && !strcmp(arg, "on")) ? CHANNEL_CAD : (arg && !strcmp(arg, "off")) ? CHANNEL_LBT : -1;
 		if (mode < 0) { reply("Error: set cad on|off"); return; }
@@ -521,6 +529,7 @@ static void cmd_get(char* what) {
 		reply("%s%s", discovery_enabled ? "on" : "off", discovery::busy() ? ", finding a stamp" : "");
 		return;
 	}
+	if (!strcmp(what, "symmetry"))  { reply("%s", symmetry_mode == SYMMETRY_WATCH ? "watch" : "off"); return; }
 	if (!strcmp(what, "linktest"))  { reply("%s", linktest_enabled ? "on" : "off"); return; }
 	if (!strcmp(what, "location")) {
 		if (location_enabled) reply("%.6f,%.6f,%.1f", latitude, longitude, height);
@@ -761,7 +770,7 @@ static void cmd_help() {
 	reply("mem                         free memory and table sizes: now, lowest, at the crash");
 	reply("get id                     transport identity and destination hashes");
 	reply("an|announce [mgmt|probe|nomad|discovery]  announce now (default all)");
-	reply("neighbours                  nodes heard directly");
+	reply("neighbours                  nodes heard directly: D direct only, U relay, S it hears us, O it does not");
 	reply("history                     hourly samples held for collection, newest first");
 	reply("ping [<id>]                 radio link test, both ways, to one node or any in range");
 	reply("prov [<hash> | del <hash>]  list, add or remove remote admin identities");
@@ -781,6 +790,7 @@ static void cmd_help() {
 	reply("set|get discovery on|off    interface discovery announces");
 	reply("set|get location <lat>,<lon>,<height m> | off  location in discovery announces");
 	reply("set|get linktest on|off     answer radio link test pings");
+	reply("set|get symmetry off|watch  check whether silent relays hear us, experimental");
 #if RRPTR_NOMADNET
 	reply("set|get nomadnet on|off     NomadNet pages (after a reboot)");
 #endif

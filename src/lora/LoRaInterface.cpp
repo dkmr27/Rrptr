@@ -8,6 +8,7 @@
 #include "log/Log.h"
 
 #include "board/Board.h"
+#include "neighbours/Symmetry.h"
 #include "settings/Settings.h"
 
 static const uint8_t HEADER_SPLIT = 0x01;
@@ -143,6 +144,7 @@ void LoRaInterface::deliver(const uint8_t* data, size_t len, float rssi, float s
 #if defined(RRPTR_DEBUG_LOG)
 	log_unknown_link(data, len);
 #endif
+	symmetry::received(data, len, rssi, snr);
 	std::shared_ptr<RNS::InterfaceImpl> self = shared_from_this();
 	RNS::Interface iface(self);
 	iface.r_stat_rssi(rssi);
@@ -251,5 +253,6 @@ void LoRaInterface::transmit_done() {
 	_stats.tx_packets++;
 	R_INFO("LoRa: tx %u bytes, flags 0x%02x, context 0x%02x", (unsigned)_tx_packet.size(),
 		_tx_packet.data()[0], packet_context(_tx_packet.data(), _tx_packet.size()));
+	symmetry::sent(_tx_packet.data(), _tx_packet.size());
 	handle_outgoing(_tx_packet);
 }
