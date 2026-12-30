@@ -99,7 +99,7 @@ void setup() {
 	// nothing else starts; loop() keeps reporting the error
 	if (!storage_begin()) return;
 	RNS::Utilities::OS::register_filesystem(storage_filesystem());
-	storage_trim_hashlist();
+	storage_remove_hashlist();
 
 	// A transport node's defaults. These must be set before the provisioning
 	// engine starts: its General Config fields take their defaults from these

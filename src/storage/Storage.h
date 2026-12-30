@@ -13,10 +13,8 @@
 // Returns false if it could not be mounted, with the reason in storage_error().
 bool storage_begin();
 
-// Deletes a packet hashlist too big to load into RAM, left by a build with larger
-// segments. It only filters duplicate packets for a while, so losing it is harmless.
-// Call once the filesystem is registered and before microReticulum starts.
-void storage_trim_hashlist();
+// Deletes the packet hashlist earlier versions kept in flash; it is now in RAM only.
+void storage_remove_hashlist();
 
 microStore::FileSystem& storage_filesystem();
 
