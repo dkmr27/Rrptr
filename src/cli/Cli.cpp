@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <algorithm>
+#include <array>
 #include <new>
 #include <vector>
 
@@ -56,6 +57,7 @@ static char line[CLI_LINE_MAX + 1];
 static size_t line_len = 0;
 static bool erase_armed = false;
 static bool ota_armed = false;
+static bool purge_armed = false;
 // Where replies go while run_line() runs a command for something other than the console
 static Output capture = nullptr;
 
@@ -572,6 +574,74 @@ static void cmd_ota(char* arg) {
 	reboot::request_ota();
 }
 
+// `purge via`: the paths still to remove. Each removal is a flash write of about
+// 0.2 s on an nRF52, so they are done one at a time, with the main loop (and so
+// the radio) getting a turn in between.
+using PathKey = std::array<uint8_t, 16>;
+static std::vector<PathKey> purge_list;
+static RNS::Bytes purge_relay;
+static unsigned purge_removed = 0;
+static uint32_t purge_last_ms = 0;
+static const uint32_t PURGE_GAP_MS = 300;
+
+static RNS::Persistence::NewPathTable& path_table() {
+	return const_cast<RNS::Persistence::NewPathTable&>(RNS::Transport::new_path_table());
+}
+
+static void purge_step() {
+	if (purge_list.empty() || millis() - purge_last_ms < PURGE_GAP_MS) return;
+	RNS::Bytes destination(purge_list.back().data(), purge_list.back().size());
+	purge_list.pop_back();
+	try {
+		// An announce may have moved the path to another relay since it was listed
+		RNS::Persistence::DestinationEntry entry;
+		if (path_table().get(destination, entry) && entry._received_from == purge_relay
+				&& RNS::Transport::expire_path(destination)) purge_removed++;
+	}
+	catch (const std::exception& e) {
+		R_ERROR("Purge: %s", e.what());
+	}
+	purge_last_ms = millis();
+	if (!purge_list.empty()) return;
+	std::vector<PathKey>().swap(purge_list);  // gives the memory back
+	print_async("purge: %u paths removed, %u left", purge_removed, (unsigned)path_table().size());
+}
+
+// Forgets learned paths: all of them, or those through one relay
+static void cmd_purge(char* what, char* arg) {
+	if (what && !strcmp(what, "via")) {
+		purge_armed = false;
+		RNS::Bytes relay;
+		if (!parse_hash(arg, relay)) { reply("Error: purge via <32 character relay id>"); return; }
+		if (!purge_list.empty()) { reply("Error: still removing, %u to go", (unsigned)purge_list.size()); return; }
+		for (const auto& path : path_table()) {
+			// A path to a node heard directly is not through a relay
+			if (path.value._received_from != relay || path.key == relay || path.key.size() != sizeof(PathKey)) continue;
+			PathKey key;
+			memcpy(key.data(), path.key.data(), key.size());
+			purge_list.push_back(key);
+		}
+		purge_relay = relay;
+		purge_removed = 0;
+		if (purge_list.empty()) reply("no paths through that relay");
+		else reply("OK, removing %u of %u paths, about %u s", (unsigned)purge_list.size(), (unsigned)path_table().size(), (unsigned)(purge_list.size() / 2 + 1));
+		return;
+	}
+	if (!what || strcmp(what, "paths")) { purge_armed = false; reply("Error: purge paths, or purge via <relay id>"); return; }
+	if (!arg || strcmp(arg, "yes")) {
+		reply("This forgets all learned paths and reboots. Settings and identity are kept.");
+		reply("Nodes may be out of reach until they announce again or are asked for.");
+		reply("Type 'purge paths yes' to confirm.");
+		purge_armed = true;
+		return;
+	}
+	if (!purge_armed) { reply("Type 'purge paths' first"); return; }
+	purge_armed = false;
+	if (!storage_request_path_purge()) { reply("Error: could not write to storage, nothing changed"); return; }
+	reply("Rebooting to delete the paths...");
+	reboot::request();
+}
+
 static void cmd_erase(char* arg) {
 	if (!arg || strcmp(arg, "yes")) {
 		reply("This wipes all settings, the transport identity and all tables.");
@@ -806,6 +876,8 @@ static void cmd_help() {
 	if (rlog::debug_build()) reply("log [on|both|off]           log output (debug build: both at boot)");
 	else reply("log [on|both|off]           log output (off after every boot)");
 	reply("reboot                      restart");
+	reply("purge paths                 forget all learned paths and reboot (asks to confirm)");
+	reply("purge via <relay id>        forget the paths through one relay");
 	reply("erase                       factory reset (asks to confirm)");
 	if (board.has_ota()) reply("ota                         firmware update (asks to confirm)");
 #if defined(RRPTR_DEBUG_LOG)
@@ -837,6 +909,7 @@ static void run(char* text) {
 	char* arg2 = strtok(nullptr, "");   // the rest of the line (names may contain spaces)
 	if (strcmp(cmd, "erase")) erase_armed = false;
 	if (strcmp(cmd, "ota")) ota_armed = false;
+	if (strcmp(cmd, "purge")) purge_armed = false;
 
 	if (!strcmp(cmd, "ver") || !strcmp(cmd, "version")) cmd_ver();
 	else if (!strcmp(cmd, "hw") || !strcmp(cmd, "board")) cmd_hw();
@@ -853,6 +926,7 @@ static void run(char* text) {
 	else if (!strcmp(cmd, "get")) cmd_get(arg1);
 	else if (!strcmp(cmd, "log")) cmd_log(arg1);
 	else if (!strcmp(cmd, "reboot")) { reply("Rebooting..."); reboot::request(); }
+	else if (!strcmp(cmd, "purge")) cmd_purge(arg1, arg2);
 	else if (!strcmp(cmd, "erase")) cmd_erase(arg1);
 	else if (!strcmp(cmd, "ota")) cmd_ota(arg1);
 #if defined(RRPTR_DEBUG_LOG)
@@ -878,6 +952,7 @@ void run_line(const char* text, Output out) {
 }
 
 void poll() {
+	purge_step();
 	while (console.available()) {
 		int c = console.read();
 		board.stay_awake();
