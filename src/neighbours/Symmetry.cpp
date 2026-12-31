@@ -167,6 +167,21 @@ void received(const uint8_t* packet, size_t len, float rssi, float snr) {
 	}
 }
 
+static uint32_t dropped = 0;
+
+bool filtered(const uint8_t* packet, size_t len) {
+	if (settings::symmetry_mode != settings::SYMMETRY_FILTER) return false;
+	View v;
+	if (!parse(packet, len, v) || v.type != TYPE_ANNOUNCE || !v.transport) return false;
+	const Entry* e = neighbours::find(v.transport);
+	if (!e || e->symmetry != neighbours::ONE_WAY) return false;
+	dropped++;
+	R_INFO("Symmetry: dropped an announce for %s from one-way %s", hex(v.destination).c_str(), hex(e->id).c_str());
+	return true;
+}
+
+uint32_t filtered_count() { return dropped; }
+
 void sent(const uint8_t* packet, size_t len) {
 	View v;
 	if (!parse(packet, len, v) || v.transport || v.hops != 0) return;

@@ -192,6 +192,9 @@ static Bytes neighbours_page(const Bytes&, const Bytes&, const Bytes&, const Byt
 		add("%c %s", symmetry::letter(e), Bytes(e.id, neighbours::ID_LEN).toHex().c_str());
 		add(" %.1f dBm %.1f dB %s ago %s\n", e.rssi, e.snr, age, e.name);
 	}
+	if (settings::symmetry_mode == settings::SYMMETRY_FILTER || symmetry::filtered_count()) {
+		add("\nAnnounces dropped from one-way relays: %lu\n", (unsigned long)symmetry::filtered_count());
+	}
 	add("\n`[Admin statistics`:/page/admin.mu]\n");
 	return finish_page();
 }

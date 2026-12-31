@@ -262,6 +262,9 @@ static void cmd_neighbours() {
 		reply("%c %s %.1f dBm %.1f dB %s ago %s", symmetry::letter(e), RNS::Bytes(e.id, neighbours::ID_LEN).toHex().c_str(),
 			e.rssi, e.snr, age, e.name);
 	}
+	if (settings::symmetry_mode == settings::SYMMETRY_FILTER || symmetry::filtered_count()) {
+		reply("announces dropped from one-way relays: %lu", (unsigned long)symmetry::filtered_count());
+	}
 }
 
 // Pong lines arrive after the command has finished, so they go straight to the console
@@ -479,8 +482,9 @@ static void cmd_set(char* what, char* arg) {
 	}
 
 	if (!strcmp(what, "symmetry")) {
-		int mode = (arg && !strcmp(arg, "watch")) ? SYMMETRY_WATCH : (arg && !strcmp(arg, "off")) ? SYMMETRY_OFF : -1;
-		if (mode < 0) { reply("Error: set symmetry off|watch"); return; }
+		int mode = !arg ? -1 : !strcmp(arg, "off") ? SYMMETRY_OFF : !strcmp(arg, "watch") ? SYMMETRY_WATCH
+			: !strcmp(arg, "filter") ? SYMMETRY_FILTER : -1;
+		if (mode < 0) { reply("Error: set symmetry off|watch|filter"); return; }
 		if (Provisioner::instance().field(node::Id, node::Symmetry, Value::make_enum(mode)) && commit(node::Id)) reply("OK");
 		return;
 	}
@@ -529,7 +533,10 @@ static void cmd_get(char* what) {
 		reply("%s%s", discovery_enabled ? "on" : "off", discovery::busy() ? ", finding a stamp" : "");
 		return;
 	}
-	if (!strcmp(what, "symmetry"))  { reply("%s", symmetry_mode == SYMMETRY_WATCH ? "watch" : "off"); return; }
+	if (!strcmp(what, "symmetry")) {
+		reply("%s", symmetry_mode == SYMMETRY_FILTER ? "filter" : symmetry_mode == SYMMETRY_WATCH ? "watch" : "off");
+		return;
+	}
 	if (!strcmp(what, "linktest"))  { reply("%s", linktest_enabled ? "on" : "off"); return; }
 	if (!strcmp(what, "location")) {
 		if (location_enabled) reply("%.6f,%.6f,%.1f", latitude, longitude, height);
@@ -790,7 +797,8 @@ static void cmd_help() {
 	reply("set|get discovery on|off    interface discovery announces");
 	reply("set|get location <lat>,<lon>,<height m> | off  location in discovery announces");
 	reply("set|get linktest on|off     answer radio link test pings");
-	reply("set|get symmetry off|watch  check whether silent relays hear us, experimental");
+	reply("set|get symmetry off|watch|filter  check whether silent relays hear us; filter also drops");
+	reply("                            announces from those that do not, experimental");
 #if RRPTR_NOMADNET
 	reply("set|get nomadnet on|off     NomadNet pages (after a reboot)");
 #endif
