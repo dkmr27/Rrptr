@@ -111,7 +111,7 @@ void register_namespaces() {
 			[](const Value& v) { led_mode = v.as_int(); board.set_tx_led(led_mode == LED_TX); return true; },
 			[]() { return (fenum_t)led_mode; })
 		.field_enum("Neighbour Symmetry", node::Symmetry, FF_LIVE_APPLY, SYMMETRY_OFF,
-			{ SYMMETRY_OFF, SYMMETRY_WATCH }, { "off", "watch" },
+			{ SYMMETRY_OFF, SYMMETRY_WATCH, SYMMETRY_FILTER }, { "off", "watch", "filter" },
 			[](const Value& v) { symmetry_mode = v.as_int(); return true; },
 			[]() { return (fenum_t)symmetry_mode; })
 		.end();

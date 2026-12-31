@@ -78,6 +78,39 @@ void storage_remove_hashlist() {
 	}
 }
 
+static const char PURGE_MARKER[] = "./purge_paths";
+
+bool storage_request_path_purge() {
+	microStore::File file = filesystem.open(PURGE_MARKER, microStore::File::ModeWrite, true);
+	if (!file) return false;
+	bool written = file.write("1") == 1;
+	file.close();
+	return written && filesystem.exists(PURGE_MARKER);
+}
+
+void storage_purge_paths() {
+	if (!filesystem.exists(PURGE_MARKER)) return;
+	char path[40];
+	bool ok = true;
+	auto remove = [&](const char* name) {
+		snprintf(path, sizeof(path), "./path_store/%s", name);
+		if (filesystem.exists(path) && !filesystem.remove(path)) ok = false;
+	};
+	// The index first: without it the store never points at a missing segment
+	remove("index.dat");
+	remove("journal.dat");
+	remove("compact.tmp");
+	for (unsigned i = 0; i < RNS::Transport::path_store_segment_count(); i++) {
+		char name[16];
+		snprintf(name, sizeof(name), "seg%u.dat", i);
+		remove(name);
+	}
+	// The marker last, so a power cut part way through starts this again
+	filesystem.remove(PURGE_MARKER);
+	if (ok) R_INFO("Storage: stored paths deleted");
+	else R_ERROR("Storage: some stored paths could not be deleted");
+}
+
 microStore::FileSystem& storage_filesystem() { return filesystem; }
 const char* storage_description() { return description; }
 const char* storage_error() { return error; }

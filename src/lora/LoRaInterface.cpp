@@ -145,6 +145,7 @@ void LoRaInterface::deliver(const uint8_t* data, size_t len, float rssi, float s
 	log_unknown_link(data, len);
 #endif
 	symmetry::received(data, len, rssi, snr);
+	if (symmetry::filtered(data, len)) return;
 	std::shared_ptr<RNS::InterfaceImpl> self = shared_from_this();
 	RNS::Interface iface(self);
 	iface.r_stat_rssi(rssi);

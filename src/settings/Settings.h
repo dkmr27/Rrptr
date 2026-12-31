@@ -96,7 +96,7 @@ namespace settings {
 	}
 
 	enum LedMode : uint8_t { LED_OFF = 0, LED_TX = 1 };
-	enum SymmetryMode : uint8_t { SYMMETRY_OFF = 0, SYMMETRY_WATCH = 1 };
+	enum SymmetryMode : uint8_t { SYMMETRY_OFF = 0, SYMMETRY_WATCH = 1, SYMMETRY_FILTER = 2 };
 	enum ChannelAccessMode : uint8_t { CHANNEL_LBT = 0, CHANNEL_CAD = 1 };
 
 	// ─── Current values ─────────────────────────────────────
@@ -114,7 +114,7 @@ namespace settings {
 	extern bool discovery_enabled;
 	extern bool location_enabled;
 	extern double latitude, longitude, height;
-	// Checks of which relays hear us (neighbours/Symmetry.h)
+	// Checks of which relays hear us, and the announce filter (neighbours/Symmetry.h)
 	extern uint8_t symmetry_mode;
 	// Radio link test responder (linktest/LinkTest.h)
 	extern bool linktest_enabled;

@@ -16,6 +16,13 @@ bool storage_begin();
 // Deletes the packet hashlist earlier versions kept in flash; it is now in RAM only.
 void storage_remove_hashlist();
 
+// Asks for the stored paths to be deleted at the next start. False if the
+// request could not be written.
+bool storage_request_path_purge();
+// Deletes the stored paths if that was asked for. Call before Reticulum starts,
+// as it keeps the files open.
+void storage_purge_paths();
+
 microStore::FileSystem& storage_filesystem();
 
 // Where the files live, for status output, e.g. "W25Q128 16384 KB"

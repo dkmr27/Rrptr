@@ -151,6 +151,7 @@ static Result start(const uint8_t* p) {
 static void save_block() {
 	size_t len = block_len();
 	size_t wrote = 0;
+	uint32_t began = millis();
 	{
 		microStore::File file = storage_filesystem().open(image_path, microStore::File::ModeAppend, true);
 		if (file) {
@@ -167,7 +168,8 @@ static void save_block() {
 	}
 	saved += len;
 	held = 0;
-	R_DEBUG("Update: %lu of %lu bytes saved", (unsigned long)saved, (unsigned long)meta.size);
+	R_INFO("Update: %lu of %lu bytes saved, block written in %lu ms", (unsigned long)saved, (unsigned long)meta.size,
+		(unsigned long)(millis() - began));
 	if (saved >= meta.size && !start_check()) set_state(FAILED);
 }
 

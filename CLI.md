@@ -30,7 +30,9 @@ The same settings can also be changed over RNS, from the web console that comes 
 | `S` | Symmetric: it repeated one of this node's announces, or answered a check, in the last 24 hours |
 | `O` | One-way: this node hears it, but it does not seem to hear this node |
 
-They start again after a reboot, and don't change how packets are routed. A relay can stay quiet because others repeated the announce first, so silence alone proves nothing. With `set symmetry watch`, a relay that has not repeated this node's last 6 announces is also checked, by asking it for a path. After 3 unanswered checks, at least 10 minutes apart, it becomes `O`, and is checked again every 6 hours. With `symmetry off`, no checks are sent and nothing becomes `O`. **Experimental.**
+They start again after a reboot. A relay can stay quiet because others repeated the announce first, so silence alone proves nothing. With `set symmetry watch`, a relay that has not repeated this node's last 6 announces is also checked, by asking it for a path. After 3 unanswered checks, at least 10 minutes apart, it becomes `O`, and is checked again every 6 hours. With `symmetry off`, no checks are sent and nothing becomes `O`.
+
+`set symmetry filter` does the same, and also drops the announces that `O` relays pass on, since the paths they offer would not work. This node then neither uses nor repeats them. Everything else from such a relay still gets through, and no other relays are filtered. A relay that later proves it hears this node is let back in. Paths learned before a relay became `O` stay until they expire or a better one replaces them; `purge via <relay>` removes them at once. `neighbours` shows how many announces were dropped. **Experimental.**
 
 ## Announces
 
@@ -92,8 +94,8 @@ Each setting has a `set` command, and `get` with the same name shows the current
 | `led` | `tx`, `off` | `tx` | Light the LED while sending |
 | `nomadnet` | `on`, `off` | `on` | NomadNet pages: status, heard neighbours and controls. Takes effect after a reboot. |
 | `discovery` | `on`, `off` | `off` | Interface discovery announces, as Python RNS sends them |
-| `symmetry` | `off`, `watch` | `off` | Check whether relays that stay quiet can hear this node ([neighbour letters](#neighbour-letters)). Experimental. |
 | `remoteupdate` | `on`, `off` | `off` | Receive firmware images over the radio ([below](#remote-update)). nRF52 boards only. Experimental. |
+| `symmetry` | `off`, `watch`, `filter` | `off` | Check whether relays that stay quiet can hear this node; `filter` also drops the announces of those that cannot ([neighbour letters](#neighbour-letters)). Experimental. |
 | `linktest` | `on`, `off` | `off` | Answer radio link test pings, at most one every 15 s |
 | `location` | `<lat>,<lon>,<height m>` or `off` | `off` | Location included in discovery announces |
 
@@ -105,6 +107,8 @@ Each setting has a `set` command, and `get` with the same name shows the current
 |---|---|
 | `reboot` | Restart. Links are closed first and the clock is saved. |
 | `ota` | Firmware update: Bluetooth on nRF52 boards, Wi-Fi on ESP32 boards. It explains what happens and asks you to confirm with `ota yes`. The node is off the air until the update finishes or it is reset. |
+| `purge paths` | Forget all learned paths, then reboot. Asks you to confirm with `purge paths yes`. Settings, identity, admin list and history are kept. Paths come back as nodes announce or are asked for, so some may be out of reach for a while. |
+| `purge via <relay>` | Forget the paths that go through one relay, by its 32 character id from `neighbours`. No reboot; they are removed in the background, about two a second. Announces it passes on can bring them back, unless it is `O` and `symmetry` is `filter`. |
 | `erase` | Factory reset: wipes all settings, the transport identity and all tables, then reboots. Asks you to confirm with `erase yes`. The node comes back with a new identity. |
 | `log [on\|both\|off]` | Log output on the console: `on` for Rrptr's messages, `both` for microReticulum's as well. With no argument, it shows the current mode. Logging is off after every boot. |
 

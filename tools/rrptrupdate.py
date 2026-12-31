@@ -46,6 +46,10 @@ ANSWER_S = 6                                       # wait for a report before as
 RETRY_MAX_S = 60                                   # longest pause between asks, when nothing comes back
 
 
+def duration(seconds):
+    return f"{seconds / 3600:.1f} h" if seconds >= 3600 else f"{seconds / 60:.0f} min"
+
+
 class TransferError(RuntimeError):
     pass
 
@@ -131,7 +135,7 @@ class Transfer:
                 done = self.block - first
                 if done > 0:
                     left = (self.clock.time() - started) / done * (blocks - self.block)
-                    self.say(f"block {self.block} of {blocks} saved, {self.block * 100 // blocks}%, about {left / 3600:.1f} h left")
+                    self.say(f"block {self.block} of {blocks} saved, {self.block * 100 // blocks}%, about {duration(left)} left")
             self.held = held
             before = self.sent
             asked = self.send_missing()
@@ -192,7 +196,7 @@ def main():
     if args.image:
         firmware, image = load_image(args.image)
         print(f"{len(firmware)} bytes, {len(image)} compressed, {(len(image) + CHUNK - 1) // CHUNK} packets, "
-              f"at least {len(image) / CHUNK * args.gap / 3600:.1f} h at one every {args.gap:g} s")
+              f"at least {duration(len(image) / CHUNK * args.gap)} at one every {args.gap:g} s")
         session, key = os.urandom(4), os.urandom(16)
         request = struct.pack("<BBI", VERSION, START, len(image)) + hashlib.sha256(image).digest() + session + key
     else:
