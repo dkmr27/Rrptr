@@ -725,6 +725,34 @@ static void cmd_test(char* what, char* arg) {
 		esp_restart();
 	}
 #endif
+#if defined(RRPTR_MCU_NRF52)
+	// What the bootloader has stored about this firmware. It skips its own check
+	// of the firmware when the stored CRC is 0. Layout: bootloader_settings_t in
+	// the Adafruit nRF52 bootloader.
+	if (what && !strcmp(what, "boot")) {
+		const uint32_t SETTINGS = 0xFF000, FREE_FROM = 0xED000, FREE_TO = 0xF3000, PAGE = 0x1000;
+		const uint16_t* half = (const uint16_t*)SETTINGS;
+		const uint32_t* word = (const uint32_t*)SETTINGS;
+		reply("settings: bank 0 0x%04x, crc 0x%04x, bank 1 0x%04x, size %lu", half[0], half[1], half[2], (unsigned long)word[2]);
+		reply("raw: %08lx %08lx %08lx %08lx %08lx %08lx %08lx", (unsigned long)word[0], (unsigned long)word[1], (unsigned long)word[2],
+			(unsigned long)word[3], (unsigned long)word[4], (unsigned long)word[5], (unsigned long)word[6]);
+		reply("bootloader at 0x%lx, hardware watchdog %s", (unsigned long)NRF_UICR->NRFFW[0], NRF_WDT->RUNSTATUS ? "running" : "off");
+		for (uint32_t page = FREE_FROM; page < FREE_TO; page += PAGE) {
+			bool blank = true;
+			for (uint32_t at = page; at < page + PAGE; at += 4) if (*(const uint32_t*)at != 0xFFFFFFFF) blank = false;
+			if (blank) reply("page 0x%lx blank", (unsigned long)page);
+			else reply("page 0x%lx %s", (unsigned long)page, RNS::Bytes((const uint8_t*)page, 44).toHex().c_str());
+		}
+		return;
+	}
+	// The bootloader's USB drive, for a .uf2 file
+	if (what && !strcmp(what, "bootloader")) {
+		reply("Restarting in the bootloader, reset to leave it");
+		console.flush();
+		delay(100);
+		enterUf2Dfu();
+	}
+#endif
 	// Stops the main loop the way a deadlock does, waiting without end, to
 	// check the watchdog resets the board and records where
 	if (what && !strcmp(what, "hang")) {
@@ -906,6 +934,10 @@ static void cmd_help() {
 	reply("test hang                   stop the main loop, to check the watchdog");
 #if defined(RRPTR_MCU_ESP32) && CONFIG_IDF_TARGET_ESP32C3
 	reply("test bootloader             restart in the ROM's serial bootloader");
+#endif
+#if defined(RRPTR_MCU_NRF52)
+	reply("test boot                   what the bootloader has stored about this firmware");
+	reply("test bootloader             restart in the bootloader's USB drive");
 #endif
 	reply("test hour                   close the history hour now");
 	reply("test oom                    take all the memory pool, to check the out-of-memory record");

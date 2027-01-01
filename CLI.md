@@ -114,4 +114,4 @@ Each setting has a `set` command, and `get` with the same name shows the current
 
 ## Development builds
 
-A build with `-DRRPTR_DEBUG_LOG` (see platformio.ini) starts with `log both` and adds `test` commands for power measurement and fault checks: `test radio rx|standby|sleep`, `test idle <ms>`, `test uart off`, `test paths <n>`, `test crash`, `test hang`, `test oom` and `test hour` (close the history hour now). `help` lists them. They aren't in release builds.
+A build with `-DRRPTR_DEBUG_LOG` (see platformio.ini) starts with `log both` and adds `test` commands for power measurement and fault checks: `test radio rx|standby|sleep`, `test idle <ms>`, `test uart off`, `test paths <n>`, `test crash`, `test hang`, `test oom` and `test hour` (close the history hour now). nRF52 boards also have `test boot` (what the bootloader has stored) and `test bootloader` (restart in its USB drive). `help` lists them. They aren't in release builds.
