@@ -17,6 +17,8 @@ public:
 	void watchdog_feed() override;
 	bool has_ota() const override { return true; }
 	bool enter_ota() override;
+	// Restarts in the bootloader, in the mode this value asks for. Does not return.
+	static void enter_bootloader(uint8_t mode);
 	const char* const* ota_help() const override;
 	const char* reset_reason() override;
 	const char* last_crash() override;

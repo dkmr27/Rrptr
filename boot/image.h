@@ -24,6 +24,10 @@ typedef struct {
 #define IMAGE_SHA_AT  224u
 typedef char image_header_is_256_bytes[sizeof(ImageHeader) == 256 ? 1 : -1];
 
+// How long the hardware watchdog waits. The boot part starts it for an update,
+// and Rrptr feeds it from then on: during its start-up that has to fit in.
+#define HARDWARE_WATCHDOG_S 120u
+
 // ─── Update state ───────────────────────────────────────────
 // One page of internal flash. Each step only clears one more word, so a power
 // cut can lose the last step but not the ones before. Rrptr erases the page
@@ -51,6 +55,10 @@ typedef struct {
 	uint32_t armed;                      // written last
 	uint32_t mark[MARK_COUNT];           // 0xFFFFFFFF = not reached
 	uint32_t touched[2][PAGES_MAX];      // the same, for each page before it is erased: for
+	// Requests from Rrptr to start the bootloader in a mode: 0xFFFFFF and the value
+	// for GPREGRET, and 0 once taken. Needed while the hardware watchdog runs, as
+	// its reset clears GPREGRET.
+	uint32_t bootloader[8];
 	                                     // the new firmware and for the old one
 } UpdateState;
 

@@ -16,14 +16,19 @@
 #include "log/Log.h"
 #include "settings/Settings.h"
 #include "storage/Storage.h"
+#include "update/Install.h"
+#if defined(RRPTR_DEBUG_LOG)
+#include "board/Board.h"
+#include "console/Console.h"
+#endif
 
 namespace update {
 
 static const char* const REQUEST_PATH = "/rrptr/update";
 static const uint8_t VERSION = 1;
 
-enum Command : uint8_t { START = 1, STATUS = 2, CANCEL = 3 };
-enum Result  : uint8_t { OK = 0, OFF = 1, BAD_REQUEST = 2, NO_ROOM = 3, STORAGE_ERROR = 4 };
+enum Command : uint8_t { START = 1, STATUS = 2, CANCEL = 3, INSTALL = 4, CONFIRM = 5, REVERT = 6 };
+enum Result  : uint8_t { OK = 0, OFF = 1, BAD_REQUEST = 2, NO_ROOM = 3, STORAGE_ERROR = 4, NOT_POSSIBLE = 5 };
 enum State   : uint8_t { NONE = 0, RECEIVING = 1, CHECKING = 2, VERIFIED = 3, FAILED = 4 };
 enum Type    : uint8_t { DATA = 1, ASK = 2, REPORT = 3 };
 static const uint8_t TYPE_ASKS = 0x80;
@@ -55,7 +60,7 @@ static uint32_t held = 0;                          // bitmap of the chunks in it
 static uint32_t chunks_received = 0, chunks_repeated = 0;
 static uint32_t last_heard = 0;                    // millis
 
-static char image_path[48], meta_path[48];
+static char image_file[48], meta_path[48];
 static RNS::Destination in_dest(RNS::Type::NONE);
 static RNS::Destination out_dest(RNS::Type::NONE);
 
@@ -86,7 +91,7 @@ static void set_state(State state) {
 static void remove_files() {
 	microStore::FileSystem& fs = storage_filesystem();
 	if (check_file) check_file.close();
-	if (fs.exists(image_path)) fs.remove(image_path);
+	if (fs.exists(image_file)) fs.remove(image_file);
 	if (fs.exists(meta_path)) fs.remove(meta_path);
 }
 
@@ -108,7 +113,7 @@ static bool start_check() {
 	block.reset();
 	check_hash.reset();
 	checked = 0;
-	check_file = storage_filesystem().open(image_path, microStore::File::ModeRead);
+	check_file = storage_filesystem().open(image_file, microStore::File::ModeRead);
 	if (!check_file) return false;
 	meta.state = CHECKING;   // not saved: after a restart the check starts again
 	return true;
@@ -153,14 +158,14 @@ static void save_block() {
 	size_t wrote = 0;
 	uint32_t began = millis();
 	{
-		microStore::File file = storage_filesystem().open(image_path, microStore::File::ModeAppend, true);
+		microStore::File file = storage_filesystem().open(image_file, microStore::File::ModeAppend, true);
 		if (file) {
 			wrote = file.write(block.get(), len);
 			file.close();
 		}
 	}
 	// A short write cannot be taken back, so the image is no use after one
-	if (wrote != len || storage_filesystem().size(image_path) != saved + len) {
+	if (wrote != len || storage_filesystem().size(image_file) != saved + len) {
 		R_ERROR("Update: block %u could not be saved", block_number());
 		block.reset();
 		set_state(FAILED);
@@ -258,18 +263,27 @@ static void send_report() {
 }
 
 // ─── Control ────────────────────────────────────────────────
-static RNS::Bytes respond(Result result) {
-	uint8_t r[2 + 3 + 8 + SHA_LEN];
+static RNS::Bytes respond(Result result, const char* why = "") {
+	static const size_t FIXED = 2 + 3 + 8 + SHA_LEN + 1 + SHA_LEN, WHY_MAX = 100;
+	uint8_t r[FIXED + WHY_MAX];
+	size_t why_len = std::min(strlen(why), WHY_MAX);
 	r[0] = 0xc4;                 // msgpack bin
-	r[1] = sizeof(r) - 2;
+	r[1] = FIXED + why_len - 2;
 	r[2] = VERSION;
 	r[3] = result;
 	r[4] = meta.state;
 	put32(r + 5, meta.size);
 	put32(r + 9, saved);
 	memcpy(r + 13, meta.sha, SHA_LEN);
-	return RNS::Bytes(r, sizeof(r));
+	r[13 + SHA_LEN] = install::state();
+	const uint8_t* running = install::running_sha();
+	if (running) memcpy(r + 14 + SHA_LEN, running, SHA_LEN);
+	else memset(r + 14 + SHA_LEN, 0, SHA_LEN);
+	memcpy(r + FIXED, why, why_len);
+	return RNS::Bytes(r, FIXED + why_len);
 }
+
+static RNS::Bytes respond_install(const char* why) { return why ? respond(NOT_POSSIBLE, why) : respond(OK); }
 
 static RNS::Bytes request_handler(const RNS::Bytes&, const RNS::Bytes& data, const RNS::Bytes&, const RNS::Bytes&,
 		const RNS::Identity&, double) {
@@ -277,10 +291,17 @@ static RNS::Bytes request_handler(const RNS::Bytes&, const RNS::Bytes& data, con
 	const uint8_t* p = data.data();
 	if (data.size() < 4 || p[0] != 0xc4 || p[1] != data.size() - 2 || p[2] != VERSION) return respond(BAD_REQUEST);
 	size_t len = p[1];
+	// The image is needed until the new firmware is confirmed
+	if ((p[3] == START || p[3] == CANCEL) && (install::busy() || install::state() == install::TRIAL)) {
+		return respond(NOT_POSSIBLE, "an install is under way, or waits to be confirmed");
+	}
 	switch (p[3]) {
 	case START:  return respond(len == START_LEN ? start(p + 4) : BAD_REQUEST);
 	case STATUS: return respond(OK);
 	case CANCEL: cancel(); return respond(OK);
+	case INSTALL: return respond_install(install::start());
+	case CONFIRM: return respond_install(install::confirm());
+	case REVERT:  return respond_install(install::revert());
 	default:     return respond(BAD_REQUEST);
 	}
 }
@@ -294,7 +315,7 @@ static void load() {
 		clear();
 		return;
 	}
-	saved = fs.exists(image_path) ? fs.size(image_path) : 0;
+	saved = fs.exists(image_file) ? fs.size(image_file) : 0;
 	if (saved > meta.size || (saved < meta.size && (saved % BLOCK_LEN || meta.state == VERIFIED))) {
 		R_ERROR("Update: the unfinished image is damaged, deleted");
 		clear();
@@ -306,7 +327,7 @@ static void load() {
 
 void begin(const RNS::Interface& interface) {
 	(void)interface;
-	snprintf(image_path, sizeof(image_path), "%s/update.bin", RNS::Reticulum::storagepath());
+	snprintf(image_file, sizeof(image_file), "%s/update.bin", RNS::Reticulum::storagepath());
 	snprintf(meta_path, sizeof(meta_path), "%s/update.dat", RNS::Reticulum::storagepath());
 	load();
 	in_dest = RNS::Destination({RNS::Type::NONE}, RNS::Type::Destination::IN, RNS::Type::Destination::PLAIN, "rrptrupdate", "data");
@@ -329,9 +350,44 @@ void loop() {
 		}
 	}
 	if (meta.state == CHECKING) check_some();
+	install::loop();
 }
 
-bool busy() { return report_due || meta.state == CHECKING; }
+bool busy() { return report_due || meta.state == CHECKING || install::busy(); }
+
+#if defined(RRPTR_DEBUG_LOG)
+static bool take_usb(uint8_t* to, size_t len) {
+	uint32_t last = millis();
+	while (len) {
+		if (console.available()) { *to++ = console.read(); len--; last = millis(); }
+		else if (millis() - last > 5000) return false;
+		else delay(1);
+	}
+	return true;
+}
+
+void load_usb(uint32_t size, Print out) {
+	if (!size || size > IMAGE_MAX || install::busy() || install::state() == install::TRIAL) { out("Error: not now"); return; }
+	clear();
+	block.reset(new (std::nothrow) uint8_t[BLOCK_LEN]);
+	out("ready");
+	if (!block || !take_usb(meta.sha, SHA_LEN)) { clear(); out("Error: nothing came"); return; }
+	meta.version = VERSION;
+	meta.size = size;
+	meta.state = RECEIVING;
+	save_meta();
+	while (meta.state == RECEIVING) {
+		if (!take_usb(block.get(), block_len())) { clear(); out("Error: it stopped coming"); return; }
+		save_block();
+		board.watchdog_feed();
+		console.print(".");
+	}
+	out("all there");
+}
+#endif
+
+bool verified() { return meta.state == VERIFIED; }
+const char* image_path() { return image_file; }
 
 void print(Print out) {
 	static const char* const NAMES[] = { "none", "receiving", "checking", "complete and verified", "failed" };
@@ -355,6 +411,8 @@ namespace update {
 	bool busy() { return false; }
 	void print(Print) {}
 	void cancel() {}
+	bool verified() { return false; }
+	const char* image_path() { return ""; }
 }
 
 #endif

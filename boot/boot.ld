@@ -12,8 +12,16 @@ ENTRY(boot_main)
 SECTIONS
 {
 	.text : { KEEP(*(.vectors)) *(.text*) *(.rodata*) } > FLASH
-	.data : { *(.data*) *(.bss*) *(COMMON) } > RAM
+	.ARM.exidx : { *(.ARM.exidx*) } > FLASH
+	.data : { *(.data*) } > RAM AT > FLASH
+	.bss (NOLOAD) : ALIGN(4)
+	{
+		__bss_start = .;
+		*(.bss*) *(COMMON)
+		. = ALIGN(4);
+		__bss_end = .;
+	} > RAM
 }
 
-/* Nothing sets variables up before boot_main() */
-ASSERT(SIZEOF(.data) == 0, "the boot part has no start-up code for variables")
+/* boot_main() clears .bss, and that is all */
+ASSERT(SIZEOF(.data) == 0, "the boot part cannot have variables with a starting value")

@@ -1,6 +1,7 @@
 #if defined(RRPTR_MCU_NRF52)
 
 #include "board/nrf52/NRF52Board.h"
+#include "update/Install.h"
 
 #include <microReticulum/Utilities/Memory.h>
 
@@ -279,7 +280,12 @@ void NRF52Board::watchdog_begin(uint32_t seconds) {
 	if (timer) xTimerStart(timer, 0);
 }
 
-void NRF52Board::watchdog_feed() { fed_ms = millis(); }
+void NRF52Board::watchdog_feed() {
+	fed_ms = millis();
+	// The boot part starts the chip's own watchdog for a remote update, and only
+	// that watchdog going off stops it
+	if (NRF_WDT->RUNSTATUS) NRF_WDT->RR[0] = WDT_RR_RR_Reload;
+}
 
 void NRF52Board::note_snapshot(const status::MemSnapshot& s) { last_snapshot = s; }
 
@@ -435,12 +441,25 @@ void NRF52Board::reboot() {
 	NVIC_SystemReset();
 }
 
+void NRF52Board::enter_bootloader(uint8_t mode) {
+	NRF_POWER->GPREGRET2 = PLANNED_REBOOT;
+	if (NRF_WDT->RUNSTATUS) {
+		// The bootloader does not feed the chip's watchdog, which would cut an update
+		// short. So let it go off now, which also stops it. Its reset clears
+		// GPREGRET, so the boot part is asked to set that.
+		__disable_irq();
+		install::ask_bootloader(mode);
+		while (true) {}
+	}
+	if (mode == 0xA8) enterOTADfu();
+	else enterUf2Dfu();
+}
+
 // The bootloader advertises as AdaDFU and takes the firmware over Bluetooth. The
 // application needs no Bluetooth code for this: it leaves a value for the
 // bootloader in GPREGRET and resets.
 bool NRF52Board::enter_ota() {
-	NRF_POWER->GPREGRET2 = PLANNED_REBOOT;
-	enterOTADfu();  // does not return
+	enter_bootloader(0xA8);
 	return true;
 }
 
@@ -450,7 +469,10 @@ const char* const* NRF52Board::ota_help() const {
 		"The node stays off the air until it is updated or reset.",
 		nullptr,
 	};
-	return HELP;
+	static const char* const SLOW_HELP[] = {
+		HELP[0], HELP[1], "After a remote update it takes 2 minutes to get there, this time only.", nullptr,
+	};
+	return NRF_WDT->RUNSTATUS ? SLOW_HELP : HELP;
 }
 
 const char* NRF52Board::reset_reason() {

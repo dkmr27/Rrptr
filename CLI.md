@@ -67,15 +67,20 @@ An allowed identity can then use `rnstatus -R <transport id> -i <identity file>`
 
 ### Remote update
 
-**Experimental, and only the first part: an image is received, stored and checked, but not installed.** nRF52 boards only, as they have the external flash for it.
+**Experimental.** nRF52 boards only, as they have the external flash for it. Any of them can receive, store and check an image. Installing it needs a build with the boot part, so far only `promicro_sx1262_remote`, which has to be put on once over USB or Bluetooth.
 
 | Command | What it does |
 |---|---|
 | `set remoteupdate on` | Let the identities on the `prov` list send images |
 | `update` | The image held: how much of it is saved, and whether it is verified |
 | `update cancel` | Delete the image |
+| `update install` | Save the running firmware, restart and install the image. About 20 seconds to save, then about a minute off the air |
+| `update confirm` | Keep the new firmware |
+| `update revert` | Go back to the old firmware |
 
 `tools/rrptrupdate.py` sends the image from a computer running rnsd, which must be in direct radio range of the node. By default it sends one packet every 10 seconds, so an image takes about 6 to 8 hours. It can be stopped and started again, and the node keeps what it has saved across a restart. The image is not encrypted on the air, but only a sender on the `prov` list can start one or add to it.
+
+New firmware runs on trial. If it is not confirmed, the old firmware comes back at the fourth start or after 2 hours. `update install` refuses an image that is for another board or already running, and a battery below 3.7 V unless the node is on USB power. With `--install` the tool also installs the image, waits for the node to come back and confirms it; `--confirm` and `--revert` do those on their own. After an install, the first `ota yes` takes 2 minutes to enter the update mode.
 
 ## Settings
 

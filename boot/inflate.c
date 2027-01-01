@@ -1,12 +1,17 @@
 // Unpacks a zlib stream (RFC 1950 and 1951), written for size. The last 32 KB
 // of the output are kept, as the stream refers back to them. The checksum at
 // the end is not looked at: the image has a SHA-256 of its own.
+//
+// INFLATE_WINDOW can be less when only the start of the output is wanted.
 
 #include <string.h>
 
 #include "install.h"
 
-#define WINDOW     32768u
+#ifndef INFLATE_WINDOW
+	#define INFLATE_WINDOW 32768u
+#endif
+#define WINDOW     INFLATE_WINDOW
 #define CODES_MAX  288
 #define BITS_MAX   15
 

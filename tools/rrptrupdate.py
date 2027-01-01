@@ -2,11 +2,18 @@
 """Sends a firmware image to a Rrptr over the radio, slowly. EXPERIMENTAL.
 
   rrptrupdate.py -i <identity file> <transport id> firmware.zip
+  rrptrupdate.py -i <identity file> <transport id> firmware.zip --install
   rrptrupdate.py -i <identity file> <transport id> --status
   rrptrupdate.py -i <identity file> <transport id> --cancel
+  rrptrupdate.py -i <identity file> <transport id> --confirm
+  rrptrupdate.py -i <identity file> <transport id> --revert
 
-The node stores the image and checks its SHA-256. It does not install it: that
-is not written yet, so this is for testing the transfer.
+The node stores the image and checks its SHA-256. With --install it then
+installs it, which needs a node with the boot part (env promicro_sx1262_remote)
+and an image from the same kind of build. The node saves its firmware, restarts
+and runs the new one on trial. This tool waits for it to come back, checks it is
+the new firmware and confirms it. Without that the old firmware returns after 3
+starts or 2 hours. --confirm and --revert do either by hand.
 
 The node must be in direct radio range of this machine's rnsd, have `set
 remoteupdate on`, and have the identity on its `prov` list. Packets go out one
@@ -28,7 +35,7 @@ import zlib
 
 REQUEST_PATH = "/rrptr/update"
 VERSION = 1
-START, STATUS, CANCEL = 1, 2, 3
+START, STATUS, CANCEL, INSTALL, CONFIRM, REVERT = 1, 2, 3, 4, 5, 6
 RESULTS = {1: "remote update is off on the node (`set remoteupdate on`)", 2: "the node did not accept the request",
            3: "not enough room on the node's flash", 4: "the node could not use its flash"}
 NONE, RECEIVING, CHECKING, VERIFIED, FAILED = range(5)
@@ -41,6 +48,12 @@ BLOCK = CHUNK * CHUNKS
 CODE = 8
 HEAD = struct.Struct("<BB4sB")
 RESPONSE = struct.Struct("<BBBII32s")
+INSTALLED = struct.Struct("<B32s")                 # after it, from a node that can say
+NOT_AVAILABLE, IDLE, SAVING, TRIAL, CONFIRMED, UNDONE, GAVE_UP = range(7)
+INSTALL_STATES = ("cannot install, no boot part", "no install yet", "saving its firmware, or installing", "new firmware on trial",
+                  "last install confirmed", "last install not confirmed, old firmware back", "last install given up")
+BOOT_SIZE, HEADER_SIZE, HEADER_MAGIC = 0x4000, 256, b"RRPI"   # scripts/boot_part.py
+INSTALL_WAIT_S = 20 * 60                           # for the node to come back with the new firmware
 
 ANSWER_S = 6                                       # wait for a report before asking again
 RETRY_MAX_S = 60                                   # longest pause between asks, when nothing comes back
@@ -52,6 +65,10 @@ def duration(seconds):
 
 class TransferError(RuntimeError):
     pass
+
+
+class Refused(TransferError):
+    """The node answered, and said no."""
 
 
 class Transfer:
@@ -161,7 +178,46 @@ def load_image(path):
     else:
         with open(path, "rb") as f:
             firmware = f.read()
+    # From a build with a boot part: all but that part, which is never sent
+    if firmware[BOOT_SIZE:BOOT_SIZE + 4] == HEADER_MAGIC:
+        firmware = firmware[BOOT_SIZE:]
     return firmware, zlib.compress(firmware, 9)
+
+
+def install(control, firmware, clock=time):
+    """Has the node install the image it holds, waits for it to come back with it, and confirms."""
+    wanted = firmware[HEADER_SIZE - 32:HEADER_SIZE]
+    command = lambda c, *timeout: control(bytes([VERSION, c]), *timeout)
+    try:
+        command(INSTALL)
+    except Refused:
+        raise
+    except TransferError:
+        print("  no answer, it may have started all the same")
+    print("The node saves its firmware first, then restarts and is off the air for a minute or two.")
+    end = clock.time() + INSTALL_WAIT_S
+    clock.sleep(60)
+    while clock.time() < end:
+        try:
+            _, _, _, _, installed, running = command(STATUS, 90)
+            if installed == TRIAL and running == wanted:
+                print("The new firmware is running. Confirming it.")
+                command(CONFIRM)
+                installed = CONFIRMED
+            if installed == CONFIRMED and running == wanted:
+                print("Confirmed. The update is done.")
+                return
+        except Refused:
+            continue                               # an answer was lost: the status will tell
+        except TransferError:
+            clock.sleep(10)
+            continue
+        if installed != SAVING:
+            raise TransferError("the node did not take the new firmware: " + INSTALL_STATES[installed]
+                                + ". `update` on its command line may say why")
+        clock.sleep(20)
+    raise TransferError("the node has not come back with the new firmware. Without a confirmation it returns to the old one "
+                        "within 2 hours or 3 starts; --confirm keeps the new one, --status shows where it is")
 
 
 def main():
@@ -175,12 +231,17 @@ def main():
     parser.add_argument("-g", "--gap", type=float, default=10, help="seconds between packets (default 10, at least 1)")
     parser.add_argument("-w", "--timeout", type=float, default=240, help="seconds to give the control link (default 240)")
     parser.add_argument("--patience", type=float, default=60, help="minutes to keep trying when the node stops answering (default 60)")
+    parser.add_argument("--install", action="store_true", help="install the image once it is there, and confirm it")
+    parser.add_argument("--confirm", action="store_true", help="keep the firmware that is on trial")
+    parser.add_argument("--revert", action="store_true", help="go back from the firmware that is on trial")
     parser.add_argument("--status", action="store_true", help="show what the node holds")
     parser.add_argument("--cancel", action="store_true", help="delete the image on the node")
     parser.add_argument("--config", help="Reticulum config directory (default: RNS's own)")
     args = parser.parse_args()
-    if bool(args.image) + args.status + args.cancel != 1:
-        parser.error("give one of: an image, --status, --cancel")
+    if bool(args.image) + args.status + args.cancel + args.confirm + args.revert != 1:
+        parser.error("give one of: an image, --status, --cancel, --confirm, --revert")
+    if args.install and not args.image:
+        parser.error("--install goes with an image")
     if args.gap < 1:
         parser.error("--gap must be at least 1")
     try:
@@ -195,17 +256,19 @@ def main():
 
     if args.image:
         firmware, image = load_image(args.image)
+        if args.install and firmware[:4] != HEADER_MAGIC:
+            sys.exit("This image cannot be installed: it is not from a build with the boot part")
         print(f"{len(firmware)} bytes, {len(image)} compressed, {(len(image) + CHUNK - 1) // CHUNK} packets, "
               f"at least {duration(len(image) / CHUNK * args.gap)} at one every {args.gap:g} s")
         session, key = os.urandom(4), os.urandom(16)
         request = struct.pack("<BBI", VERSION, START, len(image)) + hashlib.sha256(image).digest() + session + key
     else:
-        request = bytes([VERSION, STATUS if args.status else CANCEL])
+        request = bytes([VERSION, STATUS if args.status else CANCEL if args.cancel else CONFIRM if args.confirm else REVERT])
 
     RNS.Reticulum(args.config)
 
-    def control(data):
-        node = Node(transport_id, identity, args.timeout)
+    def control(data, timeout=args.timeout):
+        node = Node(transport_id, identity, timeout)
         try:
             while node.left() > 0:
                 if not node.find_path():
@@ -216,19 +279,38 @@ def main():
                 result = node.ask(data, path=REQUEST_PATH)
                 if result:
                     response = result[0]
-                    if not isinstance(response, (bytes, bytearray)) or len(response) != RESPONSE.size or response[0] != VERSION:
+                    if not isinstance(response, (bytes, bytearray)) or len(response) < RESPONSE.size or response[0] != VERSION:
                         raise TransferError("unexpected response")
-                    _, code, state, size, saved, sha = RESPONSE.unpack(response)
+                    _, code, state, size, saved, sha = RESPONSE.unpack_from(response)
+                    rest, installed = bytes(response[RESPONSE.size:]), (NOT_AVAILABLE, bytes(32))
+                    if len(rest) >= INSTALLED.size:
+                        installed = INSTALLED.unpack_from(rest)
                     if code:
-                        raise TransferError(RESULTS.get(code, f"error {code}"))
-                    return state, size, saved, sha
+                        raise Refused(rest[INSTALLED.size:].decode("utf-8", "replace") or RESULTS.get(code, f"error {code}"))
+                    return (state, size, saved, sha) + installed
         finally:
             node.close()
         raise TransferError("the node did not answer: out of range, not on its prov list, or its firmware has no remote update")
 
     try:
-        state, size, saved, sha = control(request)
+        if args.install:
+            _, _, _, _, installed, running = control(bytes([VERSION, STATUS]))
+            if installed == NOT_AVAILABLE:
+                raise TransferError("the node cannot install: its firmware has no boot part")
+            if running == firmware[HEADER_SIZE - 32:HEADER_SIZE]:
+                if installed == TRIAL:
+                    control(bytes([VERSION, CONFIRM]))
+                    print("This firmware was already on trial. Confirmed.")
+                else:
+                    print("The node already runs this firmware.")
+                return
+        state, size, saved, sha, installed, running = control(request)
         print(f"  node: {STATES[state] if state < len(STATES) else state}" + (f", {saved} of {size} bytes saved, SHA-256 {sha.hex()}" if size else ""))
+        if installed:
+            print(f"  {INSTALL_STATES[installed] if installed < len(INSTALL_STATES) else installed}, running image {running.hex()[:16]}")
+        if args.install and state == VERIFIED:
+            install(control, firmware)
+            return
         if not args.image or state == VERIFIED:
             return
         out = RNS.Destination(None, RNS.Destination.OUT, RNS.Destination.PLAIN, "rrptrupdate", "data")
@@ -238,7 +320,10 @@ def main():
         inward = RNS.Destination(None, RNS.Destination.IN, RNS.Destination.PLAIN, "rrptrupdate", "data")
         inward.set_packet_callback(lambda data, packet: transfer.heard(data))
         transfer.run()
-        print(f"The node has the whole image and verified it: {transfer.sent} packets, {transfer.resent} of them sent again. It is not installed.")
+        print(f"The node has the whole image and verified it: {transfer.sent} packets, {transfer.resent} of them sent again."
+              + ("" if args.install else " It is not installed."))
+        if args.install:
+            install(control, firmware)
     except TransferError as e:
         sys.exit(f"failed: {e}")
     except KeyboardInterrupt:

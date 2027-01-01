@@ -24,6 +24,7 @@
 #include "stamps/DestinationStamp.h"
 #include "neighbours/Neighbours.h"
 #include "neighbours/Symmetry.h"
+#include "update/Install.h"
 #include "update/RemoteUpdate.h"
 #include "linktest/LinkTest.h"
 #include "history/History.h"
@@ -82,6 +83,7 @@ static void reticulum_setup() {
 		symmetry::begin(lora_interface);
 		linktest::begin(lora_interface);
 		history::begin(radio, lora);
+		install::begin();
 		update::begin(lora_interface);
 		nomadnet::begin(radio, lora);
 		discovery::begin(lora);
@@ -226,6 +228,7 @@ static void storage_failed() {
 
 void loop() {
 	board.watchdog_feed();
+	install::check_trial();
 	if (storage_error()) { storage_failed(); return; }
 	check_monitor();
 	status::sample();

@@ -20,6 +20,9 @@
 #include <microReticulum/Provisioning/Ids.h>
 
 #include "board/Board.h"
+#if defined(RRPTR_MCU_NRF52)
+#include "board/nrf52/NRF52Board.h"
+#endif
 #include "radio/Radio.h"
 #include "lora/LoRaInterface.h"
 #include "settings/Settings.h"
@@ -30,6 +33,7 @@
 #include "discovery/Discovery.h"
 #include "neighbours/Neighbours.h"
 #include "neighbours/Symmetry.h"
+#include "update/Install.h"
 #include "update/RemoteUpdate.h"
 #include "linktest/LinkTest.h"
 #include "history/History.h"
@@ -743,14 +747,20 @@ static void cmd_test(char* what, char* arg) {
 			if (blank) reply("page 0x%lx blank", (unsigned long)page);
 			else reply("page 0x%lx %s", (unsigned long)page, RNS::Bytes((const uint8_t*)page, 44).toHex().c_str());
 		}
+		// Left by a boot part built with BOOT_TEST_CUTS: pages written so far, at each start
+		for (const uint32_t* w = (const uint32_t*)0xF2800; w < (const uint32_t*)0xF3000 && *w != 0xFFFFFFFF; w++) {
+			reply("installer start: %lu pages touched so far", (unsigned long)*w);
+		}
 		return;
 	}
+	// A firmware image over USB, as if received over the radio; see update::load_usb()
+	if (what && !strcmp(what, "image") && arg) { update::load_usb(atol(arg), reply); return; }
 	// The bootloader's USB drive, for a .uf2 file
 	if (what && !strcmp(what, "bootloader")) {
 		reply("Restarting in the bootloader, reset to leave it");
 		console.flush();
 		delay(100);
-		enterUf2Dfu();
+		NRF52Board::enter_bootloader(0x57);
 	}
 #endif
 	// Stops the main loop the way a deadlock does, waiting without end, to
@@ -910,7 +920,11 @@ static void cmd_help() {
 	reply("set|get linktest on|off     answer radio link test pings");
 #if RRPTR_REMOTE_UPDATE
 	reply("update [cancel]             firmware image received over the radio, or delete it");
-	reply("set|get remoteupdate on|off receive firmware images, experimental; does not install them");
+	if (install::state() != install::NOT_AVAILABLE) {
+		reply("update install              install it, on trial: the old firmware comes back unless confirmed");
+		reply("update confirm|revert       keep the firmware on trial, or go back");
+	}
+	reply("set|get remoteupdate on|off receive firmware images, experimental");
 #endif
 	reply("set|get symmetry off|watch|filter  check whether silent relays hear us; filter also drops");
 	reply("                            announces from those that do not, experimental");
@@ -938,6 +952,7 @@ static void cmd_help() {
 #if defined(RRPTR_MCU_NRF52)
 	reply("test boot                   what the bootloader has stored about this firmware");
 	reply("test bootloader             restart in the bootloader's USB drive");
+	reply("test image <bytes>          take a remote update image over USB (from a script)");
 #endif
 	reply("test hour                   close the history hour now");
 	reply("test oom                    take all the memory pool, to check the out-of-memory record");
@@ -972,9 +987,21 @@ static void run(char* text) {
 	else if (!strcmp(cmd, "history")) history::print(reply);
 #if RRPTR_REMOTE_UPDATE
 	else if (!strcmp(cmd, "update")) {
-		if (!arg1) update::print(reply);
-		else if (!strcmp(arg1, "cancel")) { update::cancel(); reply("OK"); }
-		else reply("Error: update [cancel]");
+		const char* why = nullptr;
+		if (!arg1) { update::print(reply); install::print(reply); return; }
+		else if (!strcmp(arg1, "cancel")) {
+			if (install::busy() || install::state() == install::TRIAL) why = "an install is under way";
+			else update::cancel();
+		}
+		else if (!strcmp(arg1, "install")) {
+			why = install::start();
+			if (!why) { reply("OK, saving the running firmware first, then it restarts. 'update' shows how far it is."); return; }
+		}
+		else if (!strcmp(arg1, "confirm")) why = install::confirm();
+		else if (!strcmp(arg1, "revert")) why = install::revert();
+		else why = "update [cancel|install|confirm|revert]";
+		if (why) reply("Error: %s", why);
+		else reply("OK");
 	}
 #endif
 	else if (!strcmp(cmd, "an") || !strcmp(cmd, "announce")) cmd_announce(arg1);

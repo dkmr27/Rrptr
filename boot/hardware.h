@@ -23,3 +23,5 @@ void file_close(void);
 
 void watchdog_start(void);                         // does nothing if it is running
 void watchdog_feed(void);
+
+void hardware_end(void);                           // leaves the pins as after a reset

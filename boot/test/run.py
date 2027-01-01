@@ -63,7 +63,7 @@ def compile_it(work):
     sources = [os.path.join(ROOT, "boot", n) for n in ("install.c", "inflate.c", "sha256.c", "files.c")]
     sources += [os.path.join(HERE, "simulate.c"), os.path.join(LFS, "lfs.c"), os.path.join(LFS, "lfs_util.c")]
     args = ["cl", "/nologo", "/std:c11", "/W3", "/wd4996", "/wd4244", "/wd4267", "/wd4146", "/DLFS_NO_INTRINSICS", "/DLFS_NO_ASSERT",
-            "/DRRPTR_START=0x2C000u", '/DBOOT_BOARD=\\"%s\\"' % BOARD, "/DEXTERNAL_SIZE=0x400000", "/I" + os.path.join(ROOT, "boot"), "/I" + LFS]
+            "/DRRPTR_START=0x2A000u", '/DBOOT_BOARD=\\"%s\\"' % BOARD, "/DEXTERNAL_SIZE=0x400000", "/I" + os.path.join(ROOT, "boot"), "/I" + LFS]
     for name, flags in (("simulate", ["/O2"]), ("simulate_asan", ["/Od", "/Zi", "/fsanitize=address"])):
         where = os.path.join(work, name)
         os.makedirs(where, exist_ok=True)
@@ -110,7 +110,7 @@ def main():
 
     if len(sys.argv) > 2:
         with zipfile.ZipFile(sys.argv[2]) as z:
-            firmware = z.read("firmware.bin")[0x6000:]
+            firmware = z.read("firmware.bin")[0x4000:]
         if firmware[:4] == b"RRPI":
             firmware = firmware[256:]
         real = os.path.join(work, "real")

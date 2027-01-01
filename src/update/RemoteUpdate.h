@@ -1,7 +1,8 @@
 // Remote update, stage 1: receives a firmware image over the radio, slowly,
 // stores it on the external flash and checks it.
 //
-// EXPERIMENTAL. Nothing here installs an image or touches the running firmware.
+// EXPERIMENTAL. Nothing here installs an image or touches the running firmware:
+// that is Install.cpp, which takes its commands through here.
 //
 // Control goes over remote management, so it is encrypted and only for the
 // identities on the `prov` list. The image itself goes in PLAIN packets to
@@ -22,9 +23,14 @@
 //   [version 1][1 = start][size: uint32][SHA-256 32][session 4][key 16]
 //   [version 1][2 = status]
 //   [version 1][3 = cancel]             deletes the image
+//   [version 1][4 = install]            saves the running firmware, then restarts
+//   [version 1][5 = confirm]            keeps the firmware that is on trial
+//   [version 1][6 = revert]             goes back to the one before
 // A start with the size and SHA-256 of the image already held carries on with
 // it. The response is a msgpack bin:
 //   [version 1][result][state][size: uint32][saved: uint32][SHA-256 32]
+//   [install state, as in Install.h][SHA-256 of the running image, or zeros, 32]
+//   [why not, as text, if the result is 5]
 //
 // Packets: [version 1][type][session 4][number], then by type, then the code:
 // the first 8 bytes of HMAC-SHA256(key, all before it).
@@ -57,4 +63,13 @@ namespace update {
 	void print(Print print);
 	// Deletes the image, whether finished or not
 	void cancel();
+	// There is a whole image, and its SHA-256 is right
+	bool verified();
+	const char* image_path();
+#if defined(RRPTR_DEBUG_LOG)
+	// Bench only: takes an image from the console. The sender waits for "ready",
+	// sends the SHA-256, then the image in blocks of 6912 bytes, waiting for a '.'
+	// after each.
+	void load_usb(uint32_t size, Print print);
+#endif
 }
