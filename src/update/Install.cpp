@@ -21,7 +21,10 @@ namespace install {
 
 static const uint32_t STATE_PAGE = 0xF2000;
 static const uint32_t BOOTLOADER_SETTINGS = 0xFF000;
-static const uint32_t TRIAL_MS = 2 * 3600 * 1000UL;
+#ifndef RRPTR_TRIAL_MINUTES
+	#define RRPTR_TRIAL_MINUTES 120
+#endif
+static const uint32_t TRIAL_MS = RRPTR_TRIAL_MINUTES * 60000UL;
 #ifndef RRPTR_INSTALL_MIN_MV
 	#define RRPTR_INSTALL_MIN_MV 3700      // battery, when not on USB power
 #endif

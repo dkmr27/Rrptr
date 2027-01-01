@@ -94,6 +94,10 @@ void __attribute__((noreturn)) boot_main(void) {
 	const uint32_t vectors = RRPTR_START + sizeof(ImageHeader);
 	if (next == START_RRPTR && looks_valid(vectors) && set_vector_table(vectors) == 0) start(vectors);
 
+	// New firmware that cannot even be started: each try counts as one of its
+	// starts, and after those the old one comes back
+	if (next == START_RRPTR && update_open((const UpdateState*)STATE_PAGE)) reset();
+
 	// Nothing to start: wait for a Bluetooth update. The bootloader does not feed
 	// the watchdog, so if that is running it goes off first, and the next start
 	// finds the request.
