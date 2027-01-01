@@ -59,7 +59,7 @@
 	"name": "ProMicro nRF52840 (Nologo, nice!nano compatible)",
 	"upload": {
 		"maximum_ram_size": 237568,
-		"maximum_size": 815104,
+		"maximum_size": 802816,
 		"speed": 115200,
 		"protocol": "nrfutil",
 		"protocols": [

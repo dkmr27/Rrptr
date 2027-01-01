@@ -55,7 +55,7 @@
 	"name": "Seeed Studio XIAO nRF52840",
 	"upload": {
 		"maximum_ram_size": 235520,
-		"maximum_size": 811008,
+		"maximum_size": 798720,
 		"speed": 115200,
 		"protocol": "nrfutil",
 		"protocols": [
