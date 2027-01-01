@@ -9,7 +9,8 @@
 # addresses changed.
 #
 # -DBOOT_TEST_CUTS in PLATFORMIO_BUILD_FLAGS makes a boot part that resets itself
-# at random while it installs, for bench tests.
+# at random while it installs, for bench tests. -DBOOT_TEST_LOG makes one that only
+# writes down how far it was at each start, for pulling the power by hand.
 
 import glob
 import hashlib
@@ -77,9 +78,11 @@ def build_boot():
     image = os.path.join(build_dir, "boot.bin")
     nordic = os.path.join(core_dir, "cores", "nRF5", "nordic", "nrfx", "mdk")
     cmsis = os.path.join(packages.get_package_dir("framework-cmsis"), "CMSIS", "Core", "Include")
-    cuts = ["-DBOOT_TEST_CUTS"] if "-DBOOT_TEST_CUTS" in os.environ.get("PLATFORMIO_BUILD_FLAGS", "").split() else []
+    flags = os.environ.get("PLATFORMIO_BUILD_FLAGS", "").split()
+    cuts = "-DBOOT_TEST_CUTS" in flags
+    bench = [f for f in ("-DBOOT_TEST_CUTS", "-DBOOT_TEST_LOG") if f in flags]
     common = ["arm-none-eabi-gcc", "-mcpu=cortex-m4", "-mthumb", "-std=gnu11", "-Os", "-g", "-ffunction-sections", "-fdata-sections",
-              "-DNRF52840_XXAA", "-DLFS_NO_ASSERT", "-DLFS_NO_MALLOC", *cuts,
+              "-DNRF52840_XXAA", "-DLFS_NO_ASSERT", "-DLFS_NO_MALLOC", *bench,
               "-DBOOT_START=0x%Xu" % boot_start, "-DRRPTR_START=0x%Xu" % rrptr_start, '-DBOOT_BOARD="%s"' % name,
               "-I" + boot_dir, "-I" + variant_dir, "-isystem", lfs_dir, "-isystem", nordic, "-isystem", cmsis]
     objects = []

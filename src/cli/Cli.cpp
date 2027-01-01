@@ -747,7 +747,7 @@ static void cmd_test(char* what, char* arg) {
 			if (blank) reply("page 0x%lx blank", (unsigned long)page);
 			else reply("page 0x%lx %s", (unsigned long)page, RNS::Bytes((const uint8_t*)page, 44).toHex().c_str());
 		}
-		// Left by a boot part built with BOOT_TEST_CUTS: pages written so far, at each start
+		// Left by a boot part built with BOOT_TEST_CUTS or _LOG: pages written so far, at each start
 		for (const uint32_t* w = (const uint32_t*)0xF2800; w < (const uint32_t*)0xF3000 && *w != 0xFFFFFFFF; w++) {
 			reply("installer start: %lu pages touched so far", (unsigned long)*w);
 		}

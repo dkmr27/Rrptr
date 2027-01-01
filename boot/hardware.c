@@ -44,11 +44,23 @@ static void watchdog_begin(uint32_t ticks) {
 	NRF_WDT->TASKS_START = 1;
 }
 
+#if defined(BOOT_TEST_CUTS) || defined(BOOT_TEST_LOG)
+// Bench only. Each start leaves a word in the spare part of the state page, for
+// `test boot` to list: how many pages the installer had touched by then.
+static void log_start(void) {
+	const UpdateState* s = (const UpdateState*)STATE_PAGE;
+	uint32_t touched = 0;
+	for (unsigned i = 0; i < PAGES_MAX; i++) touched += s->touched[update_marked(s, MARK_UNDO)][i] != 0xFFFFFFFFu;
+	for (uint32_t at = STATE_PAGE + 0x800; at < STATE_PAGE + PAGE_SIZE; at += 4) {
+		if (*(const uint32_t*)at == 0xFFFFFFFFu) { flash_write(at, touched); return; }
+	}
+}
+#endif
+
 #if defined(BOOT_TEST_CUTS)
 // Bench only. Until the writing is done, the watchdog is set to a random 3 to 35
 // seconds (one time in four to 65, so that it gets done) and not fed, so it resets the chip at any moment, in the middle of an
-// erase or a write too. Each start leaves a word in the spare part of the state
-// page, for `test boot` to count.
+// erase or a write too.
 static int cutting = 0;
 
 void watchdog_start(void) {
@@ -68,17 +80,18 @@ void watchdog_start(void) {
 		r = r << 8 | NRF_RNG->VALUE;
 	}
 	NRF_RNG->TASKS_STOP = 1;
-	uint32_t touched = 0;
-	for (unsigned i = 0; i < PAGES_MAX; i++) touched += s->touched[update_marked(s, MARK_UNDO)][i] != 0xFFFFFFFFu;
 	watchdog_begin(3 * 32768u + r % (32 * 32768u) + (r >> 30 ? 0 : 30 * 32768u));
-	for (uint32_t at = STATE_PAGE + 0x800; at < STATE_PAGE + PAGE_SIZE; at += 4) {
-		if (*(const uint32_t*)at == 0xFFFFFFFFu) { flash_write(at, touched); break; }
-	}
+	log_start();
 }
 
 void watchdog_feed(void) { if (!cutting) NRF_WDT->RR[0] = WDT_RR_RR_Reload; }
 #else
-void watchdog_start(void) { if (!NRF_WDT->RUNSTATUS) watchdog_begin(HARDWARE_WATCHDOG_S * 32768u); }
+void watchdog_start(void) {
+	if (!NRF_WDT->RUNSTATUS) watchdog_begin(HARDWARE_WATCHDOG_S * 32768u);
+#if defined(BOOT_TEST_LOG)
+	log_start();
+#endif
+}
 void watchdog_feed(void) { NRF_WDT->RR[0] = WDT_RR_RR_Reload; }
 #endif
 
