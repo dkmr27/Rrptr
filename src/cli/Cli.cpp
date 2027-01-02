@@ -495,6 +495,13 @@ static void cmd_set(char* what, char* arg) {
 		if (Provisioner::instance().field(update_ns::Id, update_ns::Enabled, Value(on)) && commit(update_ns::Id)) reply("OK");
 		return;
 	}
+	if (!strcmp(what, "updatebattery")) {
+		long mv = !arg ? -1 : !strcmp(arg, "off") ? 0 : atol(arg);
+		if (mv && (mv < 3000 || mv > 4200)) { reply("Error: set updatebattery <mV, 3000 to 4200>|off"); return; }
+		if (!mv && strcmp(arg, "off")) { reply("Error: set updatebattery <mV, 3000 to 4200>|off"); return; }
+		if (set_int(update_ns::Id, update_ns::BatteryLimit, mv) && commit(update_ns::Id)) reply("OK");
+		return;
+	}
 #endif
 
 	if (!strcmp(what, "symmetry")) {
@@ -551,6 +558,7 @@ static void cmd_get(char* what) {
 	}
 #if RRPTR_REMOTE_UPDATE
 	if (!strcmp(what, "remoteupdate")) { reply("%s", update_enabled ? "on" : "off"); return; }
+	if (!strcmp(what, "updatebattery")) { if (update_battery_mv) reply("%u mV", update_battery_mv); else reply("off"); return; }
 #endif
 	if (!strcmp(what, "symmetry")) {
 		reply("%s", symmetry_mode == SYMMETRY_FILTER ? "filter" : symmetry_mode == SYMMETRY_WATCH ? "watch" : "off");
@@ -925,6 +933,7 @@ static void cmd_help() {
 		reply("update confirm|revert       keep the firmware on trial, or go back");
 	}
 	reply("set|get remoteupdate on|off receive firmware images, experimental");
+	if (install::state() != install::NOT_AVAILABLE) reply("set|get updatebattery <mV>|off  do not install with the battery below this");
 #endif
 	reply("set|get symmetry off|watch|filter  check whether silent relays hear us; filter also drops");
 	reply("                            announces from those that do not, experimental");
@@ -988,7 +997,12 @@ static void run(char* text) {
 #if RRPTR_REMOTE_UPDATE
 	else if (!strcmp(cmd, "update")) {
 		const char* why = nullptr;
-		if (!arg1) { update::print(reply); install::print(reply); return; }
+		if (!arg1) {
+			update::print(reply);
+			install::print(reply);
+			if (install::state() == install::TRIAL) reply("'update confirm' keeps this firmware, 'update revert' goes back");
+			return;
+		}
 		else if (!strcmp(arg1, "cancel")) {
 			if (install::busy() || install::state() == install::TRIAL) why = "an install is under way";
 			else update::cancel();

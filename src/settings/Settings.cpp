@@ -30,6 +30,7 @@ bool location_enabled = false;
 double latitude = 0, longitude = 0, height = 0;
 bool linktest_enabled = false;
 bool update_enabled = false;
+uint16_t update_battery_mv = 3700;
 uint8_t symmetry_mode = SYMMETRY_OFF;
 
 static Radio* radio0_instance = nullptr;
@@ -198,6 +199,9 @@ void register_namespaces() {
 		.field_bool("Receive Images", update_ns::Enabled, FF_LIVE_APPLY, false,
 			[](const Value& v) { update_enabled = v.as_bool(); return true; },
 			[]() { return update_enabled; })
+		.field_int("Battery Limit", update_ns::BatteryLimit, FF_LIVE_APPLY, 3700, 0, 4200,
+			[](const Value& v) { update_battery_mv = v.as_int(); return true; },
+			[]() { return (fint_t)update_battery_mv; })
 		.end();
 #endif
 

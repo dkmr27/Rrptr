@@ -92,7 +92,8 @@ namespace settings {
 	namespace update_ns {
 		constexpr uint16_t Id = 214;
 		constexpr uint16_t Enabled = 1;
-		// next-id: 2
+		constexpr uint16_t BatteryLimit = 2;       // mV, 0 = not checked
+		// next-id: 3
 	}
 
 	enum LedMode : uint8_t { LED_OFF = 0, LED_TX = 1 };
@@ -120,6 +121,8 @@ namespace settings {
 	extern bool linktest_enabled;
 	// Receiving firmware images over the radio (update/RemoteUpdate.h)
 	extern bool update_enabled;
+	// Installing one is refused with the battery below this, when not on USB power
+	extern uint16_t update_battery_mv;
 
 	// Name to show: the setting, or "Rrptr-" plus the last 4 hex digits of the
 	// transport identity

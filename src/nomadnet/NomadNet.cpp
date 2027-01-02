@@ -26,6 +26,8 @@
 #include "settings/Settings.h"
 #include "status/Status.h"
 #include "stamps/DestinationStamp.h"
+#include "update/Install.h"
+#include "update/RemoteUpdate.h"
 
 using RNS::Bytes;
 using RNS::Identity;
@@ -288,6 +290,9 @@ static Bytes controls_page(const Bytes&, const Bytes&, const Bytes&, const Bytes
 	add("\n`[Command line`:/page/cmd.mu]\n");
 	add("\n`[Reboot`:/page/reboot.mu]\n");
 	if (board.has_ota()) add("`[Firmware update (OTA)`:/page/ota.mu]\n");
+#if RRPTR_REMOTE_UPDATE
+	add("`[Remote update`:/page/update.mu]\n");
+#endif
 	add("\n`[Back to admin statistics`:/page/admin.mu]\n");
 	return finish_page();
 }
@@ -431,6 +436,84 @@ static Bytes cmd_run_page(const Bytes&, const Bytes& data, const Bytes&, const B
 	return finish_page();
 }
 
+// ─── Remote update ──────────────────────────────────────────
+#if RRPTR_REMOTE_UPDATE
+// As on the command line, each link that does something works once. All but
+// confirming ask first, on a page whose link then carries the token.
+static char update_token[9] = "";
+
+static void add_line(const char* fmt, ...) {
+	char line[160];
+	va_list args;
+	va_start(args, fmt);
+	vsnprintf(line, sizeof(line), fmt, args);
+	va_end(args);
+	add("%s\n", line);
+}
+
+static void new_update_token() {
+	snprintf(update_token, sizeof(update_token), "%s", RNS::Cryptography::random(4).toHex().c_str());
+}
+
+static Bytes update_page(const Bytes&, const Bytes&, const Bytes&, const Bytes&, const Identity& identity, double) {
+	if (!is_admin(identity)) return denied_page(identity);
+	start_page("Remote update");
+	add("Receiving images: %s\n\n", settings::update_enabled ? "on" : "off");
+	update::print(add_line);
+	add("\n");
+	install::print(add_line);
+	add("\n");
+	if (install::state() == install::TRIAL) {
+		new_update_token();
+		add("`[Confirm: keep this firmware`:/page/update_do.mu`a=confirm|t=%s]\n", update_token);
+		add("`[Go back to the old firmware`:/page/update_do.mu`a=revert]\n");
+	} else if (install::state() != install::SAVING) {
+		if (update::verified() && install::state() != install::NOT_AVAILABLE) add("`[Install the image`:/page/update_do.mu`a=install]\n");
+		if (update::holding()) add("`[Delete the image`:/page/update_do.mu`a=delete]\n");
+	}
+	add("`[Reload`:/page/update.mu]\n");
+	add_controls_link();
+	return finish_page();
+}
+
+static Bytes update_do_page(const Bytes&, const Bytes& data, const Bytes&, const Bytes&, const Identity& identity, double) {
+	if (!is_admin(identity)) return denied_page(identity);
+	start_page("Remote update");
+	char action[12] = "", token[sizeof(update_token) + 8];
+	request_field(data, "var_a", action, sizeof(action));
+	const bool inst = !strcmp(action, "install"), revert = !strcmp(action, "revert"), del = !strcmp(action, "delete");
+	if (!request_field(data, "var_t", token, sizeof(token))) {
+		if (inst) {
+			add("Install the image? The node saves its firmware, restarts and is off the air for about a minute.\n");
+			add("The new firmware is then on trial: confirm it here, or the old one comes back.\n\n");
+		} else if (revert) add("Go back to the old firmware? The node restarts and is off the air for about a minute.\n\n");
+		else if (del) add("Delete the image? It would have to be sent again from the start.\n\n");
+		if (inst || revert || del) {
+			new_update_token();
+			add("`[Yes, %s`:/page/update_do.mu`a=%s|t=%s]\n", inst ? "install it" : revert ? "go back" : "delete it", action, update_token);
+		} else add("Nothing was done.\n");
+	} else if (!update_token[0] || strcmp(token, update_token)) {
+		add("Nothing was done: this was done already, or the page is out of date.\n");
+	} else {
+		update_token[0] = 0;  // used
+		R_INFO("NomadNet: update %s from %s", action, identity.hash().toHex().c_str());
+		const char* why = nullptr;
+		if (inst) why = install::start();
+		else if (revert) why = install::revert();
+		else if (!strcmp(action, "confirm")) why = install::confirm();
+		else if (!del) why = "unknown action";
+		else if (install::busy() || install::state() == install::TRIAL) why = "an install is under way";
+		else update::cancel();
+		if (why) add("Not done: %s.\n", why);
+		else if (inst) add("Saving the firmware, then the node restarts. Come back in about 2 minutes to confirm.\n");
+		else if (revert) add("The node is restarting to put the old firmware back.\n");
+		else add(del ? "Image deleted.\n" : "Confirmed: this firmware stays.\n");
+	}
+	add("\n`[Back to remote update`:/page/update.mu]\n");
+	return finish_page();
+}
+#endif
+
 // ─── Set-up and announcing ──────────────────────────────────
 void begin(Radio* r, LoRaInterface* l) {
 	if (!settings::nomadnet_enabled) return;
@@ -451,6 +534,10 @@ void begin(Radio* r, LoRaInterface* l) {
 	dest.register_request_handler("/page/announce_discovery.mu", announce_discovery_page, allow);
 	dest.register_request_handler("/page/cmd.mu", cmd_page, allow);
 	dest.register_request_handler("/page/cmd_run.mu", cmd_run_page, allow);
+#if RRPTR_REMOTE_UPDATE
+	dest.register_request_handler("/page/update.mu", update_page, allow);
+	dest.register_request_handler("/page/update_do.mu", update_do_page, allow);
+#endif
 	dest.register_request_handler("/page/reboot.mu", reboot_confirm_page, allow);
 	snprintf(reboot_path, sizeof(reboot_path), "/page/reboot_%s.mu", RNS::Cryptography::random(3).toHex().c_str());
 	dest.register_request_handler(reboot_path, reboot_page, allow);

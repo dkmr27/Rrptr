@@ -80,7 +80,9 @@ An allowed identity can then use `rnstatus -R <transport id> -i <identity file>`
 
 `tools/rrptrupdate.py` sends the image from a computer running rnsd, which must be in direct radio range of the node. By default it sends one packet every 10 seconds, so an image takes about 6 to 8 hours. It can be stopped and started again, and the node keeps what it has saved across a restart. The image is not encrypted on the air, but only a sender on the `prov` list can start one or add to it.
 
-New firmware runs on trial. If it is not confirmed, the old firmware comes back at the fourth start or after 2 hours. `update install` refuses an image that is for another board or already running, and a battery below 3.7 V unless the node is on USB power. With `--install` the tool also installs the image, waits for the node to come back and confirms it; `--confirm` and `--revert` do those on their own. After an install, the first `ota yes` takes 2 minutes to enter the update mode.
+New firmware runs on trial. If it is not confirmed, the old firmware comes back at the fourth start or after 2 hours. `update install` refuses an image that is for another board or already running, and a battery below the `updatebattery` limit unless the node is on USB power. With `--install` the tool also installs the image, waits for the node to come back and confirms it; `--confirm` and `--revert` do those on their own. After an install, the first `ota yes` takes 2 minutes to enter the update mode.
+
+Remote update, under Controls on the NomadNet page, shows the same details and can install, confirm, go back or delete the image.
 
 ## Settings
 
@@ -100,6 +102,7 @@ Each setting has a `set` command, and `get` with the same name shows the current
 | `nomadnet` | `on`, `off` | `on` | NomadNet pages: status, heard neighbours and controls. Takes effect after a reboot. |
 | `discovery` | `on`, `off` | `off` | Interface discovery announces, as Python RNS sends them |
 | `remoteupdate` | `on`, `off` | `off` | Receive firmware images over the radio ([below](#remote-update)). nRF52 boards only. Experimental. |
+| `updatebattery` | `<mV>` from 3000 to 4200, `off` | 3700 | Don't install an image with the battery below this, unless the node is on USB power. `off` skips the check. |
 | `symmetry` | `off`, `watch`, `filter` | `off` | Check whether relays that stay quiet can hear this node; `filter` also drops the announces of those that cannot ([neighbour letters](#neighbour-letters)). Experimental. |
 | `linktest` | `on`, `off` | `off` | Answer radio link test pings, at most one every 15 s |
 | `location` | `<lat>,<lon>,<height m>` or `off` | `off` | Location included in discovery announces |

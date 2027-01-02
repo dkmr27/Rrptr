@@ -386,6 +386,7 @@ void load_usb(uint32_t size, Print out) {
 }
 #endif
 
+bool holding() { return meta.state != NONE; }
 bool verified() { return meta.state == VERIFIED; }
 const char* image_path() { return image_file; }
 
@@ -411,6 +412,7 @@ namespace update {
 	bool busy() { return false; }
 	void print(Print) {}
 	void cancel() {}
+	bool holding() { return false; }
 	bool verified() { return false; }
 	const char* image_path() { return ""; }
 }

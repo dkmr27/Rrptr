@@ -63,6 +63,8 @@ namespace update {
 	void print(Print print);
 	// Deletes the image, whether finished or not
 	void cancel();
+	// There is an image, whole or not
+	bool holding();
 	// There is a whole image, and its SHA-256 is right
 	bool verified();
 	const char* image_path();

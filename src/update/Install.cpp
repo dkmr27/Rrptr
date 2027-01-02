@@ -14,6 +14,7 @@ extern "C" int inflate_zlib(int (*read)(uint8_t* to, size_t max), int (*write)(c
 #include "board/Board.h"
 #include "log/Log.h"
 #include "reboot/Reboot.h"
+#include "settings/Settings.h"
 #include "storage/Storage.h"
 #include "update/RemoteUpdate.h"
 
@@ -25,9 +26,6 @@ static const uint32_t BOOTLOADER_SETTINGS = 0xFF000;
 	#define RRPTR_TRIAL_MINUTES 120
 #endif
 static const uint32_t TRIAL_MS = RRPTR_TRIAL_MINUTES * 60000UL;
-#ifndef RRPTR_INSTALL_MIN_MV
-	#define RRPTR_INSTALL_MIN_MV 3700      // battery, when not on USB power
-#endif
 static const uint32_t ROOM_SPARE = 128 * 1024;
 static const size_t PIECE = 1024;
 static const char* const OLD_PATH = "./old.bin";   // the boot part looks for this name
@@ -119,7 +117,11 @@ const char* start() {
 	if (*(const uint32_t*)BOOTLOADER_SETTINGS != 1) return "the bootloader has an unexpected setting";
 	if (!(NRF_POWER->USBREGSTATUS & POWER_USBREGSTATUS_VBUSDETECT_Msk)) {
 		uint16_t mv = board.battery_mv();
-		if (mv && mv < RRPTR_INSTALL_MIN_MV) return "the battery is too low";
+		if (mv && mv < settings::update_battery_mv) {
+			static char why[64];
+			snprintf(why, sizeof(why), "the battery is at %u mV, below the limit of %u mV", mv, settings::update_battery_mv);
+			return why;
+		}
 	}
 	microStore::FileSystem& fs = storage_filesystem();
 	if (fs.exists(OLD_PATH)) fs.remove(OLD_PATH);
@@ -252,7 +254,6 @@ void print(Print out) {
 		while (starts < TRIAL_STARTS && update_marked(&saved_state, MARK_START + starts)) starts++;
 		out("install: on trial, start %u of %u, %lu min left", starts, (unsigned)TRIAL_STARTS,
 			(unsigned long)((TRIAL_MS - std::min((uint32_t)millis(), TRIAL_MS)) / 60000));
-		out("'update confirm' keeps this firmware, 'update revert' goes back");
 		return;
 	}
 	case CONFIRMED: out("last install: confirmed"); break;
